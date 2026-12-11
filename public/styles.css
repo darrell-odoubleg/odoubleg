@@ -204,3 +204,21 @@ select { font: inherit; min-height: 44px; padding: 6px 10px; border: 1px solid #
   .crew-grid .c-time { grid-column: 1; }
   .crew-grid .c-hrs { grid-column: 2; max-width: none; }
 }
+
+/* Lasso */
+.lasso { margin-top: 8px; }
+.lasso .btn { margin-top: 6px; }
+.lasso-done { font-weight: 600; margin: 4px 0; }
+.lasso-form { border: 1px solid var(--rule); border-left: 5px solid var(--amber); padding: 4px 14px 16px; margin-top: 10px; background: #fff; }
+.lasso-form select { width: 100%; }
+.lasso-new { border-left: 2px solid var(--rule); padding-left: 12px; }
+.row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inline input { width: 90px !important; }
+.table-scroll { overflow-x: auto; }
+.lasso-lines { min-width: 760px; }
+.lasso-lines select, .lasso-lines input { min-height: 38px !important; padding: 4px 6px !important; font-size: 15px; }
+.lasso-lines td:first-child { width: 190px; font-weight: 400; }
+.lasso-lines td:nth-child(2) { width: 64px; }
+.lasso-lines td:nth-child(4), .lasso-lines td:nth-child(5) { width: 104px; }
+.lasso-lines td:nth-child(3) { width: 140px; }
