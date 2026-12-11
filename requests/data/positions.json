@@ -1,0 +1,6 @@
+{
+  "Stage crew": ["Stage Hand", "Truck Loader", "Pusher", "Carpenter", "Electrician", "Audio", "Video", "Props", "House Lights", "Spotlight Operator", "Camera Operator", "Pipe & Drape", "Forklift Operator", "Up-Rigger", "Down-Rigger", "FlyMan", "Wardrobe / Laundry", "Hair", "Runner"],
+  "Crew leads": ["Crew Chief", "Stage Manager", "Team Leader", "Audio Crew Head", "Video Crew Head", "Electrician Crew Head", "Carpenter Crew Head", "Props Crew Head", "Truck Loader Crew Head"],
+  "Event staff": ["Event Staff", "Event Staff Plus", "Event Staff Supervisor", "Event Staff - Ticketing", "Event Staff - Cleaning", "Steward", "VIP Driver"],
+  "Concessions": ["Concessions", "Concessions - Cashier", "Concessions - Cook", "Concessions - Runner"]
+}

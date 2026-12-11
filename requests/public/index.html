@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Labor | O Double G</title>
+<meta name="description" content="Request event labor from O Double G: stagehands, loaders, riggers, event staff, concessions and crew leads.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <a class="brand" href="/">O Double G <span>Labor Requests</span></a>
+  </div>
+</header>
+
+<main>
+  <section id="view-form" class="wrap narrow">
+    <div class="intro">
+      <h1>Request labor</h1>
+      <p>Tell us about your event and the crew you need. We'll confirm availability and send a quote. Nothing is booked until we confirm.</p>
+    </div>
+
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>The event</legend>
+        <div class="field"><label for="event_name">Event name <b>*</b></label><input id="event_name" name="event_name" maxlength="200" required></div>
+        <div class="row">
+          <div class="field"><label for="venue">Venue</label><input id="venue" name="venue" maxlength="200"></div>
+          <div class="field"><label for="city_state">City and state <b>*</b></label><input id="city_state" name="city_state" maxlength="120" required></div>
+        </div>
+        <div class="field"><label for="address">Street address</label><input id="address" name="address" maxlength="300" autocomplete="street-address"></div>
+        <div class="row">
+          <div class="field"><label for="start_date">First day <b>*</b></label><input id="start_date" name="start_date" type="date" required></div>
+          <div class="field"><label for="end_date">Last day <b>*</b></label><input id="end_date" name="end_date" type="date" required></div>
+        </div>
+        <div class="field"><label for="onsite_contact">On-site contact</label>
+          <p class="hint">Who the crew reports to, and their phone number.</p>
+          <input id="onsite_contact" name="onsite_contact" maxlength="200"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Crew needed</legend>
+        <p class="hint">One line per position and day. Pick a position from the list or type your own.</p>
+        <datalist id="positions"></datalist>
+        <ol id="crew" class="crew"></ol>
+        <p id="err-crew" class="err" tabindex="-1" hidden></p>
+        <button id="add-line" class="btn btn-quiet add-line" type="button">+ Add another line</button>
+        <p id="crew-total" class="muted"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Anything else</legend>
+        <div class="field"><label for="notes">Notes</label>
+          <p class="hint">Load-in and load-out times, parking, dress code, gear the crew should bring.</p>
+          <textarea id="notes" name="notes" rows="4" maxlength="4000"></textarea></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>You</legend>
+        <div class="row">
+          <div class="field"><label for="name">Your name <b>*</b></label><input id="name" name="name" autocomplete="name" maxlength="120" required></div>
+          <div class="field"><label for="company">Company</label><input id="company" name="company" autocomplete="organization" maxlength="160"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="email">Email <b>*</b></label><input id="email" name="email" type="email" autocomplete="email" maxlength="200" required></div>
+          <div class="field"><label for="phone">Phone <b>*</b></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required></div>
+        </div>
+      </fieldset>
+
+      <div class="trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+      <button id="send" class="btn btn-go btn-wide" type="submit">Send request</button>
+      <p class="muted center">This is a request, not a booking. We'll confirm availability and price.</p>
+    </form>
+  </section>
+
+  <section id="view-done" class="wrap narrow done" hidden>
+    <h1 tabindex="-1">Request sent</h1>
+    <p>We have your request and will be in touch about availability and price.</p>
+    <p class="ref-line">Your reference: <strong id="done-ref"></strong></p>
+    <a class="btn btn-quiet" href="/">Send another request</a>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap">O Double G LLC</div></footer>
+<script src="/app.js"></script>
+</body>
+</html>
