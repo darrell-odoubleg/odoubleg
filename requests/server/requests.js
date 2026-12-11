@@ -86,16 +86,20 @@ function newRef() {
   return db.prepare('SELECT 1 FROM requests WHERE ref = ?').get(out) ? newRef() : out;
 }
 
-const saveRequest = db.transaction((value, crew) => {
+const saveRequest = db.transaction((value, crew, portal) => {
   const ref = newRef();
   const { lastInsertRowid } = insertRequest.run({ ...value, ref });
+  if (portal) {
+    db.prepare("UPDATE requests SET source = 'portal', portal_email = ?, portal_venue_id = ? WHERE id = ?")
+      .run(portal.email, portal.venue_id, lastInsertRowid);
+  }
   for (const c of crew) insertCrew.run(lastInsertRowid, c.position, c.qty, c.work_date, c.call_time, c.hours, c.details);
   return ref;
 });
 
 function listRequests() {
   return db.prepare(`SELECT r.id, r.ref, r.status, r.name, r.company, r.event_name, r.city_state,
-      r.start_date, r.end_date, r.created_at, COALESCE(SUM(c.qty), 0) AS people
+      r.start_date, r.end_date, r.created_at, r.source, COALESCE(SUM(c.qty), 0) AS people
     FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
     GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC`).all();
 }
@@ -113,6 +117,20 @@ function updateRequest(id, { status, internal_notes }) {
     .run(status, text(internal_notes, 5000), id).changes;
 }
 
+// For the FRA client portal: requests sent for these Venues records, newest first,
+// and the contact details this login used last time (to fill the form in again).
+function portalList(email, venueIds) {
+  const ids = venueIds.filter((n) => Number.isInteger(n) && n > 0);
+  const requests = ids.length ? db.prepare(`SELECT r.ref, r.status, r.event_name, r.start_date, r.end_date, r.created_at,
+      r.portal_venue_id AS venue_id, COALESCE(SUM(c.qty), 0) AS people
+    FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
+    WHERE r.source = 'portal' AND r.portal_venue_id IN (${ids.map(() => '?').join(',')})
+    GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC LIMIT 100`).all(...ids) : [];
+  const last = db.prepare(`SELECT name, company, phone, onsite_contact FROM requests
+    WHERE portal_email = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1`).get(email) || null;
+  return { requests, last };
+}
+
 const deleteRequest = (id) => db.prepare('DELETE FROM requests WHERE id = ?').run(id).changes;
 
-module.exports = { STATUSES, POSITIONS, validate, saveRequest, listRequests, getRequest, updateRequest, deleteRequest };
+module.exports = { STATUSES, POSITIONS, validate, saveRequest, portalList, listRequests, getRequest, updateRequest, deleteRequest };

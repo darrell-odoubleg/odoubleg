@@ -49,4 +49,12 @@ CREATE TABLE IF NOT EXISTS request_crew (
 CREATE INDEX IF NOT EXISTS idx_crew_request ON request_crew(request_id);
 `);
 
+// Added 2026-12-11: the Lasso event made from a booked request.
+const columns = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.name);
+// Added 2026-12-11: requests sent from the FRA client portal (client.franromeoagency.com).
+for (const [col, type] of [['lasso_event_id', 'INTEGER'], ['lasso_code', 'TEXT'], ['lasso_created_at', 'TEXT'], ['lasso_created_by', 'TEXT'],
+  ['source', "TEXT NOT NULL DEFAULT 'web'"], ['portal_email', 'TEXT'], ['portal_venue_id', 'INTEGER']]) {
+  if (!columns.includes(col)) db.exec(`ALTER TABLE requests ADD COLUMN ${col} ${type}`);
+}
+
 module.exports = db;

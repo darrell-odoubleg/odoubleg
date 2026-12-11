@@ -42,7 +42,7 @@
       type: 'button', 'aria-current': String(r.id === current), onclick: () => open(r.id),
     },
       el('span', { class: 'req-title' }, el('span', {}, r.event_name), el('span', { class: `badge ${r.status}` }, r.status)),
-      el('span', { class: 'req-sub' }, `${r.name}${r.company ? `, ${r.company}` : ''}`),
+      el('span', { class: 'req-sub' }, `${r.name}${r.company ? `, ${r.company}` : ''}`, r.source === 'portal' ? el('span', { class: 'tag' }, 'FRA portal') : null),
       el('span', { class: 'req-sub' }, `${span(r.start_date, r.end_date)} · ${r.city_state} · ${r.people} ${r.people === 1 ? 'person' : 'people'}`)))));
   }
 
@@ -74,7 +74,7 @@
     d.hidden = false;
     d.replaceChildren(
       el('div', { class: 'head-row' },
-        el('div', {}, el('h2', {}, r.event_name), el('p', { class: 'muted' }, `${r.ref} · received ${when(r.created_at)}`))),
+        el('div', {}, el('h2', {}, r.event_name), el('p', { class: 'muted' }, `${r.ref} · received ${when(r.created_at)}${r.source === 'portal' ? ` · from the FRA client portal (${r.portal_email})` : ''}`))),
       el('h3', {}, 'Event'),
       el('dl', {},
         row('Dates', span(r.start_date, r.end_date)), row('Venue', r.venue), row('Address', r.address),
@@ -91,6 +91,7 @@
       el('dl', {},
         row('Name', r.name), row('Company', r.company), row('Email', el('a', { href: mail }, r.email)),
         row('Phone', el('a', { href: `tel:${r.phone.replace(/[^\d+]/g, '')}` }, r.phone))),
+      lassoSection(r),
       el('h3', {}, 'Your notes'),
       el('div', { class: 'field' }, el('label', { htmlFor: 'd-status' }, 'Status'), status),
       el('div', { class: 'field' }, el('label', { htmlFor: 'd-notes' }, 'Private notes'), notes),
@@ -99,8 +100,10 @@
           msg.textContent = 'Saving…';
           try {
             await api(`/api/admin/requests/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: status.value, internal_notes: notes.value }) });
-            msg.textContent = 'Saved';
             await load();
+            await open(id);
+            const m = document.querySelector('.save-row [role=status]');
+            if (m) m.textContent = 'Saved';
           } catch (e) { msg.textContent = e.message; }
         } }, 'Save'),
         msg),
@@ -116,6 +119,160 @@
         } }, 'Delete request')),
     );
     if (window.innerWidth <= 860) d.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // Lasso -------------------------------------------------------------------
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const addMinutes = (t, hours) => {
+    if (!t || !hours) return '';
+    const [h, m] = t.split(':').map(Number);
+    const total = (h * 60 + m + Math.round(hours * 60)) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  };
+  const input = (props) => el('input', props);
+  const field = (label, control, hint) => el('div', { class: 'field' }, el('label', { htmlFor: control.id }, label), hint ? el('p', { class: 'hint' }, hint) : null, control);
+
+  function lassoSection(r) {
+    const box = el('div', { class: 'lasso' });
+    if (r.lasso_event_id) {
+      box.append(el('h3', {}, 'Lasso'),
+        el('p', { class: 'lasso-done' }, `In Lasso as ${r.lasso_code || `event ${r.lasso_event_id}`}`),
+        el('p', { class: 'muted' }, `Created ${when(r.lasso_created_at)}${r.lasso_created_by ? ` by ${r.lasso_created_by}` : ''}. It was made unpublished with positions pending: publish it and invite crew in Lasso.`));
+      return box;
+    }
+    if (r.status !== 'Booked' || !r.lasso_ready) return null;
+    const start = el('button', { class: 'btn btn-go', type: 'button' }, 'Create in Lasso');
+    box.append(el('h3', {}, 'Lasso'), el('p', { class: 'muted' }, 'This request is booked. Create the event in Lasso with its crew lines filled in.'), start);
+    start.addEventListener('click', async () => {
+      start.disabled = true;
+      start.textContent = 'Loading Lasso…';
+      try {
+        const opts = await api('/api/admin/lasso/options');
+        box.replaceChildren(lassoForm(r, opts));
+      } catch (e) {
+        start.disabled = false;
+        start.textContent = 'Create in Lasso';
+        box.append(el('p', { class: 'err' }, e.message));
+      }
+    });
+    return box;
+  }
+
+  function lassoForm(r, opts) {
+    const form = el('form', { class: 'lasso-form', noValidate: true });
+    const [city, st] = r.city_state.split(',').map((x) => x.trim());
+
+    const name = input({ id: 'l-name', value: r.event_name, maxLength: 200 });
+    const begin = input({ id: 'l-begin', type: 'date', value: r.start_date });
+    const end = input({ id: 'l-end', type: 'date', value: r.end_date });
+
+    // Client: match the company, then the contact's name.
+    const clientMatch = opts.clients.find((c) => norm(c.name) === norm(r.company)) || opts.clients.find((c) => r.company && norm(c.name).includes(norm(r.company)));
+    const client = el('select', { id: 'l-client' },
+      el('option', { value: '' }, 'Choose a client…'),
+      el('option', { value: 'new' }, '+ New client'),
+      opts.clients.map((c) => el('option', { value: c.id, selected: clientMatch && c.id === clientMatch.id }, c.name)));
+    if (!clientMatch) client.value = 'new';
+    const clientName = input({ id: 'l-client-name', value: r.company || r.name, maxLength: 200 });
+    const clientNew = field('New client name', clientName);
+
+    // Venue: match by name.
+    const venueMatch = r.venue && opts.venues.find((v) => norm(v.name) === norm(r.venue));
+    const venue = el('select', { id: 'l-venue' },
+      el('option', { value: '' }, 'Choose a venue…'),
+      el('option', { value: 'new' }, '+ New venue'),
+      opts.venues.map((v) => el('option', { value: v.id, selected: venueMatch && v.id === venueMatch.id }, `${v.name} (${v.locality}, ${v.region})`)));
+    if (!venueMatch) venue.value = 'new';
+    const zipGuess = (r.address.match(/\b\d{5}\b/) || [''])[0];
+    const nv = {
+      name: input({ id: 'l-v-name', value: r.venue || r.event_name, maxLength: 200 }),
+      street1: input({ id: 'l-v-street', value: r.address.replace(/,?\s*\d{5}(-\d{4})?\s*$/, ''), maxLength: 200 }),
+      locality: input({ id: 'l-v-city', value: city || '', maxLength: 100 }),
+      region: input({ id: 'l-v-state', value: (st || '').slice(0, 2).toUpperCase(), maxLength: 2 }),
+      postal_code: input({ id: 'l-v-zip', value: zipGuess, maxLength: 10, inputMode: 'numeric' }),
+      airport: input({ id: 'l-v-air', value: '', maxLength: 4 }),
+    };
+    const airMsg = el('span', { class: 'muted', role: 'status' });
+    const lookup = el('button', { class: 'btn-edit', type: 'button', onclick: async () => {
+      airMsg.textContent = 'Looking up…';
+      try {
+        const a = await api(`/api/admin/lasso/airport?zip=${encodeURIComponent(nv.postal_code.value.trim())}`);
+        nv.airport.value = a.code;
+        airMsg.textContent = a.name;
+      } catch (e) { airMsg.textContent = e.message; }
+    } }, 'Look up');
+    const venueNew = el('div', { class: 'lasso-new' },
+      field('Venue name', nv.name), field('Street', nv.street1),
+      el('div', { class: 'row3' }, field('City', nv.locality), field('State', nv.region), field('ZIP', nv.postal_code)),
+      el('div', { class: 'field' }, el('label', { htmlFor: 'l-v-air' }, 'Nearest airport code'),
+        el('div', { class: 'inline' }, nv.airport, lookup, airMsg)));
+
+    const sync = () => { clientNew.hidden = client.value !== 'new'; venueNew.hidden = venue.value !== 'new'; };
+    client.addEventListener('change', sync);
+    venue.addEventListener('change', sync);
+    sync();
+    if (venue.value === 'new' && zipGuess) lookup.click();
+
+    // Crew lines → Lasso positions.
+    const posFor = (p) => opts.positions.find((x) => norm(x.name) === norm(p));
+    const lineRows = r.crew.map((c, n) => {
+      const match = posFor(c.position);
+      const pos = el('select', { 'aria-label': `Line ${n + 1} Lasso position` },
+        el('option', { value: '' }, `Choose (asked for: ${c.position})`),
+        opts.positions.map((p) => el('option', { value: p.id, selected: match && p.id === match.id }, p.name)));
+      const qty = input({ type: 'number', min: 1, max: 500, value: c.qty, 'aria-label': `Line ${n + 1} how many` });
+      const date = input({ type: 'date', value: c.work_date, 'aria-label': `Line ${n + 1} date` });
+      const st = input({ type: 'time', value: c.call_time, 'aria-label': `Line ${n + 1} start` });
+      const en = input({ type: 'time', value: addMinutes(c.call_time, c.hours), 'aria-label': `Line ${n + 1} end` });
+      const note = input({ value: c.details, maxLength: 2048, placeholder: 'Note crew will see', 'aria-label': `Line ${n + 1} note` });
+      const rm = el('button', { class: 'x', type: 'button', 'aria-label': `Leave out line ${n + 1}` }, '×');
+      const tr = el('tr', {}, el('td', {}, pos, match ? null : el('span', { class: 'tag' }, 'Check')), el('td', {}, qty), el('td', {}, date), el('td', {}, st), el('td', {}, en), el('td', {}, note), el('td', {}, rm));
+      rm.addEventListener('click', () => tr.remove());
+      tr.get = () => ({ position: Number(pos.value), quantity: Number(qty.value), date: date.value, start: st.value, end: en.value, note: note.value });
+      return tr;
+    });
+    const tbody = el('tbody', {}, lineRows);
+
+    const err = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    const go = el('button', { class: 'btn btn-go', type: 'submit' }, 'Create event in Lasso');
+    const cancel = el('button', { class: 'btn btn-quiet', type: 'button', onclick: () => open(r.id) }, 'Cancel');
+
+    form.append(
+      el('h3', {}, 'Create in Lasso'),
+      el('p', { class: 'muted' }, 'The event is made unpublished and its positions pending, so no crew is invited until you do it in Lasso.'),
+      field('Event name', name),
+      el('div', { class: 'row' }, field('First day', begin), field('Last day', end)),
+      field('Client', client), clientNew,
+      field('Venue', venue), venueNew,
+      el('h3', {}, 'Positions'),
+      el('div', { class: 'table-scroll' }, el('table', { class: 'pick lasso-lines' },
+        el('thead', {}, el('tr', {}, ['Lasso position', 'Qty', 'Date', 'Start', 'End', 'Note', ''].map((h) => el('th', {}, h)))), tbody)),
+      err,
+      el('div', { class: 'edit-actions' }, go, cancel));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      const body = {
+        name: name.value, date_begin: begin.value, date_end: end.value,
+        client: client.value, client_name: clientName.value,
+        venue: venue.value, new_venue: Object.fromEntries(Object.entries(nv).map(([k, v]) => [k, v.value])),
+        lines: [...tbody.children].map((tr) => tr.get()),
+      };
+      go.disabled = true;
+      go.textContent = 'Creating in Lasso…';
+      try {
+        const out = await api(`/api/admin/requests/${r.id}/lasso`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        await open(r.id);
+        if (out.warnings && out.warnings.length) alert(`Created ${out.code}, but:\n\n${out.warnings.join('\n')}\n\nFinish those in Lasso.`);
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.hidden = false;
+        go.disabled = false;
+        go.textContent = 'Create event in Lasso';
+      }
+    });
+    return form;
   }
 
   $('filter').addEventListener('change', renderList);

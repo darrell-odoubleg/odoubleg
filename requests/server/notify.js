@@ -11,10 +11,11 @@ const fmtTime = (t) => {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
-function alertText(ref, v, crew) {
+function alertText(ref, v, crew, portal) {
   const people = crew.reduce((s, c) => s + c.qty, 0);
   const lines = [
-    `New labor request ${ref}`,
+    `New labor request ${ref}${portal ? ' (from the FRA client portal)' : ''}`,
+    portal ? `Portal login: ${portal.email}` : null,
     '',
     `Event:   ${v.event_name}`,
     `Dates:   ${v.start_date === v.end_date ? v.start_date : `${v.start_date} to ${v.end_date}`}`,
@@ -36,7 +37,7 @@ function alertText(ref, v, crew) {
   return lines.filter((l) => l !== null).join('\n');
 }
 
-async function sendAlert(ref, value, crew) {
+async function sendAlert(ref, value, crew, portal) {
   const { NOTIFY_TO, NOTIFY_FROM, SMTP_HOST, SMTP_PORT } = process.env;
   if (!NOTIFY_TO || !SMTP_HOST) return false;
   const transport = nodemailer.createTransport({
@@ -50,8 +51,8 @@ async function sendAlert(ref, value, crew) {
     from: { name: 'O Double G Labor Requests', address: NOTIFY_FROM },
     to: NOTIFY_TO,
     replyTo: { name: value.name, address: value.email },
-    subject: `Labor request ${ref}: ${value.event_name}`,
-    text: alertText(ref, value, crew),
+    subject: `Labor request ${ref}: ${value.event_name}${portal ? ' (client portal)' : ''}`,
+    text: alertText(ref, value, crew, portal),
   });
   return true;
 }

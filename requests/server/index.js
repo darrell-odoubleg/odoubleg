@@ -5,6 +5,8 @@ const session = require('express-session');
 const auth = require('./auth');
 const rq = require('./requests');
 const { sendAlert } = require('./notify');
+const lasso = require('./lasso');
+const db = require('./db');
 
 const PORT = Number(process.env.PORT) || 5600;
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -65,6 +67,45 @@ app.post('/api/requests', (req, res) => {
   sendAlert(ref, value, crew).catch((e) => console.error(`Alert for ${ref} failed:`, e.message));
 });
 
+// FRA client portal (client.franromeoagency.com) --------------------------------
+// Server to server on this machine only: the portal checks who the client is and
+// which Venues records they may see, then calls these with REQUESTS_PORTAL_KEY.
+// nginx always adds X-Forwarded-For, so its absence means a direct local call.
+const crypto = require('crypto');
+function portalOnly(req, res, next) {
+  const key = process.env.REQUESTS_PORTAL_KEY || '';
+  const got = String(req.get('x-internal-key') || '');
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.get('x-forwarded-for');
+  const ok = key && got.length === key.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(key));
+  if (!local || !ok) return res.status(404).json({ error: 'Not found' });
+  next();
+}
+const portalEmail = (req) => String(req.query.email || '').trim().toLowerCase();
+const portalVenueIds = (req) => String(req.query.venue_ids || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+
+app.get('/internal/client/requests', portalOnly, (req, res) => {
+  const email = portalEmail(req);
+  if (!email) return res.status(400).json({ error: 'email is required' });
+  res.json(rq.portalList(email, portalVenueIds(req)));
+});
+
+const portalSubmits = new Map();
+app.post('/internal/client/requests', portalOnly, (req, res) => {
+  const email = portalEmail(req);
+  const venueId = Number(req.query.venue_id);
+  if (!email || !Number.isInteger(venueId) || venueId <= 0) return res.status(400).json({ error: 'email and venue_id are required' });
+  const recent = (portalSubmits.get(email) || []).filter((t) => t > Date.now() - SUBMIT_WINDOW_MS);
+  if (recent.length >= 10) return res.status(429).json({ error: 'That\'s a lot of requests in one hour. Please try again later, or email requests@odoubleg.com.' });
+  const { errors, value, crew } = rq.validate(req.body || {});
+  if (errors) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+  const portal = { email, venue_id: venueId };
+  const ref = rq.saveRequest(value, crew, portal);
+  recent.push(Date.now());
+  portalSubmits.set(email, recent);
+  res.status(201).json({ ok: true, ref });
+  sendAlert(ref, value, crew, portal).catch((e) => console.error(`Alert for ${ref} failed:`, e.message));
+});
+
 // Private inbox --------------------------------------------------------------
 app.post('/api/login', auth.login);
 app.post('/api/logout', auth.logout);
@@ -76,6 +117,7 @@ app.get('/api/admin/requests', auth.requireAuth, (req, res) => {
 app.get('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   const r = rq.getRequest(Number(req.params.id));
   if (!r) return res.status(404).json({ error: 'Request not found' });
+  r.lasso_ready = !!(process.env.LASSO_API_KEY && Number(process.env.LASSO_DIVISION_ID) && Number(process.env.LASSO_EVENT_STATUS_ID));
   res.json(r);
 });
 app.put('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
@@ -87,6 +129,47 @@ app.put('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
 app.delete('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   if (!rq.deleteRequest(Number(req.params.id))) return res.status(404).json({ error: 'Request not found' });
   res.json({ ok: true });
+});
+
+// Lasso ----------------------------------------------------------------------
+const lassoFail = (res, e) => {
+  if (!(e instanceof lasso.LassoError)) console.error(e);
+  res.status(502).json({ error: e instanceof lasso.LassoError ? e.message : 'Could not reach Lasso. Please try again.' });
+};
+app.get('/api/admin/lasso/options', auth.requireAuth, async (req, res) => {
+  try { res.json(await lasso.options()); } catch (e) { lassoFail(res, e); }
+});
+app.get('/api/admin/lasso/airport', auth.requireAuth, async (req, res) => {
+  const zip = String(req.query.zip || '').trim();
+  if (!/^\d{5}$/.test(zip)) return res.status(400).json({ error: 'Enter a 5-digit ZIP.' });
+  try {
+    const a = await lasso.airportForZip(zip);
+    if (!a) return res.status(404).json({ error: 'No airport found for that ZIP. Type the code instead.' });
+    res.json(a);
+  } catch (e) { lassoFail(res, e); }
+});
+const creating = new Set();
+app.post('/api/admin/requests/:id/lasso', auth.requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const r = rq.getRequest(id);
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  if (r.status !== 'Booked') return res.status(409).json({ error: 'Mark the request Booked and save first.' });
+  if (r.lasso_event_id) return res.status(409).json({ error: `Already in Lasso as ${r.lasso_code || r.lasso_event_id}.` });
+  if (creating.has(id)) return res.status(409).json({ error: 'Already being created. Wait a moment.' });
+  const { plan, error } = lasso.check(req.body || {});
+  if (error) return res.status(400).json({ error });
+  creating.add(id);
+  try {
+    const { event, warnings } = await lasso.create(plan, r);
+    const who = db.prepare('SELECT name FROM users WHERE id = ?').get(req.session.userId);
+    db.prepare(`UPDATE requests SET lasso_event_id = ?, lasso_code = ?, lasso_created_at = datetime('now'), lasso_created_by = ?,
+      updated_at = datetime('now') WHERE id = ?`).run(event.id, event.code || null, who ? who.name : '', id);
+    res.status(201).json({ ok: true, id: event.id, code: event.code, warnings });
+  } catch (e) {
+    lassoFail(res, e);
+  } finally {
+    creating.delete(id);
+  }
 });
 
 app.use(express.static(PUBLIC));
