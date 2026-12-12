@@ -30,7 +30,26 @@ app.post('/api/login', express.json(), login);
 app.post('/api/logout', logout);
 app.get('/api/me', me);
 app.get('/login.html', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'login.html')));
+app.get('/js/msauth-button.js', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'js', 'msauth-button.js')));
 app.use('/css', express.static(path.join(PUBLIC_DIR, 'css')));
+
+// Microsoft 365 sign-in (O Double G tenant, 2026-12-12): any O Double G account may
+// sign in; one without a login here gets one (with an unusable random password).
+require('./msauth').mount(app, {
+  signIn: (req, p) => {
+    const udb = require('./db');
+    let u = udb.prepare('SELECT * FROM users WHERE email = ?').get(p.email);
+    if (!u) {
+      const pw = require('./auth').hashPassword(require('crypto').randomBytes(24).toString('hex'));
+      const id = udb.prepare('INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)').run(p.email, p.name, pw).lastInsertRowid;
+      u = udb.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+    return u;
+  },
+  setSession: (req, u) => { req.session.userId = u.id; },
+  after: '/',
+  loginPage: '/login.html',
+});
 
 app.use(requireAuth);
 app.use('/api/twn', require('./twn'));
