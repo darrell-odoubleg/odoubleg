@@ -41,10 +41,16 @@ app.use(session({
   cookie: { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 14 * 24 * 60 * 60 * 1000 },
 }));
 // JSON writes must come from our own pages (blocks cross-site form posts).
+// The set-password steps are exempt: they need the secret token from the link, and
+// email link scanners/viewers (e.g. Mimecast at Cascade County) send other Origins.
+const ORIGIN_EXEMPT = new Set(['/link/check', '/link/set-password']);
 app.use('/api', (req, res, next) => {
-  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  if (req.method === 'GET' || req.method === 'HEAD' || ORIGIN_EXEMPT.has(req.path)) return next();
   const origin = req.get('origin');
-  if (origin && origin !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Not allowed' });
+  if (origin && origin !== `${req.protocol}://${req.get('host')}`) {
+    console.warn(`Blocked ${req.method} ${req.originalUrl} from Origin ${origin}`);
+    return res.status(403).json({ error: 'Not allowed' });
+  }
   next();
 });
 
