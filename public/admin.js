@@ -177,7 +177,7 @@
       box.append(el('h3', {}, 'Lasso'),
         el('p', { class: 'lasso-done' }, `In Lasso as ${r.lasso_code || `event ${r.lasso_event_id}`}`),
         el('p', { class: 'muted' }, `Created ${when(r.lasso_created_at)}${r.lasso_created_by ? ` by ${r.lasso_created_by}` : ''}. It was made unpublished with positions pending: publish it and invite crew in Lasso.`),
-        el('p', { class: 'lasso-todo' }, 'To do in Lasso (the API can\'t set these): Event image/logo → Account; venue contact; project manager and account manager → Darrell & Amanda.'));
+        el('p', { class: 'lasso-todo' }, 'To do in Lasso (the API can\'t set these): Event image/logo → Client; venue contact; project manager and account manager → Darrell & Amanda.'));
       return box;
     }
     if (r.status !== 'Booked' || !r.lasso_ready) return null;
