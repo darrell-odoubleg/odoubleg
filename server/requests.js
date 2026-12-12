@@ -133,6 +133,8 @@ function portalList(email, clientId) {
   for (const r of requests) {
     r.crew = crew.all(r.id);
     r.editable = r.status === 'Booked';
+    r.change_locked = r.editable && changeLocked(r.start_date);
+    r.change_phone = CHANGE_PHONE;
     r.changes = changesFor(r.id).slice(0, 5).map((c) => ({ created_at: c.created_at, status: c.status, summary: c.summary }));
     delete r.id;
   }
@@ -142,6 +144,20 @@ function portalList(email, clientId) {
 }
 
 // Client changes to booked requests ------------------------------------------------
+// Clients can change a booked request in the portal until one week before the first
+// day (Mountain time); from then on they have to call (2026-12-12).
+const CHANGE_PHONE = '406.403.4354';
+const CHANGE_LOCK_DAYS = 7;
+function todayDenver() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function changeLocked(startDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate || '')) return false;
+  const [y, m, d] = startDate.split('-').map(Number);
+  const cutoff = new Date(Date.UTC(y, m - 1, d - CHANGE_LOCK_DAYS)).toISOString().slice(0, 10);
+  return todayDenver() >= cutoff;
+}
+const lockedMessage = () => `Changes can't be made here within a week of the event. Please call ${CHANGE_PHONE}.`;
 const FIELD_LABELS = {
   event_name: 'Event name', venue: 'Venue', address: 'Street address', city_state: 'City and state',
   start_date: 'First day', end_date: 'Last day', onsite_contact: 'On-site contact', notes: 'Notes',
@@ -203,6 +219,7 @@ const clientChange = db.transaction((ref, clientId, email, value, crew) => {
   const row = db.prepare("SELECT id, status FROM requests WHERE ref = ? AND source = 'portal' AND portal_client_id = ?").get(ref, clientId);
   if (!row) throw new ChangeError('Request not found');
   if (row.status !== 'Booked') throw new ChangeError('Only booked requests can be changed here. Email requests@odoubleg.com for anything else.');
+  if (changeLocked(db.prepare('SELECT start_date FROM requests WHERE id = ?').get(row.id).start_date)) throw new ChangeError(lockedMessage());
   const before = getRequest(row.id);
   const lines = describeChanges(before, { ...value, crew });
   if (!lines.length) throw new ChangeError('Nothing was changed.');
@@ -234,5 +251,5 @@ const deleteRequest = (id) => db.prepare('DELETE FROM requests WHERE id = ?').ru
 
 module.exports = {
   STATUSES, POSITIONS, validate, saveRequest, portalList, listRequests, getRequest, updateRequest, deleteRequest,
-  clientChange, changesFor, markChanges, describeChanges, ChangeError, lineText,
+  clientChange, changesFor, markChanges, describeChanges, ChangeError, lineText, changeLocked,
 };

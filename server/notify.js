@@ -114,7 +114,7 @@ function bookedText(r) {
     '',
     'We\'re scheduling your crew now. Crew names appear on the Booked events tab of the client portal once they\'re confirmed.',
     r.source === 'portal'
-      ? 'Need to change something? Sign in at https://client.odoubleg.com, open Labor requests and use "Change this request".'
+      ? 'Need to change something? Until one week before the event, sign in at https://client.odoubleg.com, open Labor requests and use "Change this request". Within the last week, please call 406.403.4354.'
       : 'Need to change something? Just reply to this email.',
     '',
     'Thank you for working with us.',
