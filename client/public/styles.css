@@ -335,3 +335,5 @@ select.full { width: 100%; }
 .locked-note { margin: 0; padding: 10px 12px; border: 1px solid #e5c07b; background: #fff7e6; border-radius: 6px; font-weight: 600; }
 .locked-note a { white-space: nowrap; }
 .card-actions .hint { margin: 6px 0 0; }
+
+.moved-note { margin-top: 14px; }
