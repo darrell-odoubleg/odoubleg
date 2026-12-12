@@ -134,7 +134,28 @@ async function create(plan, request) {
     request.notes ? `\n${request.notes}` : null,
   ].filter(Boolean).join('\n');
 
+  // Primary client contact = the person who sent the request (2026-12-12): their
+  // existing Lasso client contact (same email), else a new contact on that client.
+  const warnings = [];
+  let primary = null;
+  const contactEmail = String(request.portal_email || request.email || '').trim().toLowerCase();
+  if (contactEmail) {
+    try {
+      const found = (await call('GET', `/client_contacts?client=${client}&limit=200`)).results || [];
+      const same = found.find((c) => String(c.email || '').trim().toLowerCase() === contactEmail);
+      if (same) primary = same.id;
+      else {
+        const [first, ...rest] = String(request.name || '').trim().split(/\s+/);
+        primary = (await call('POST', '/client_contacts', {
+          client, type: 'main', first_name: first || null, last_name: rest.join(' ') || null,
+          email: contactEmail, phone: request.phone || null,
+        })).id;
+      }
+    } catch (e) { warnings.push(`The client contact could not be set: ${e.message}`); }
+  }
+
   const event = await call('POST', '/events', {
+    client_primary_contact: primary,
     name: plan.name, client, venue, nearest_airport: airport || null,
     date_begin: plan.date_begin, date_end: plan.date_end,
     status: 'unpublished', external_code: request.ref, description,
@@ -146,7 +167,13 @@ async function create(plan, request) {
   });
   cache = null;
 
-  const warnings = [];
+  // Labor coordinator: Amanda (her Lasso labor-coordinator role id in .env).
+  const lc = Number(process.env.LASSO_LABOR_COORDINATOR_ROLE_ID);
+  if (lc) {
+    try { await call('POST', '/event_account_user_role_relationships', { event: event.id, account_user_role: lc }); }
+    catch (e) { warnings.push(`The labor coordinator could not be set: ${e.message}`); }
+  }
+
   let group;
   try {
     group = (await call('POST', '/event_groups', { event: event.id, name: plan.name.slice(0, 256), venue, sequence: 1 })).id;
