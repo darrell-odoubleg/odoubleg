@@ -59,6 +59,16 @@
       el('p', { class: 'hint', text: 'Changes can be made here until one week before the event.' }));
   }
   let requestForEvent = new Map();
+  function changesSent(r) {
+    if (!r || !(r.changes || []).length) return null;
+    return el('details', { class: 'changes-sent' },
+      el('summary', { text: `Your changes (${r.changes.length}${r.changes.some((c) => c.status === 'pending') ? ', being reviewed' : ''})` }),
+      el('ul', {}, r.changes.map((c) => el('li', {},
+        el('p', { class: 'meta', text: `${fmtWhen(c.created_at)} · ${c.status === 'pending' ? 'Being reviewed by O Double G' : 'Done'}` }),
+        el('ul', {}, c.summary.map((l) => el('li', { text: l })))))));
+  }
+  // A booked request that is in Lasso lives on the Booked events tab instead (2026-12-12).
+  const onEventsTab = (r) => r.status === 'Booked' && !!r.lasso_event_id;
 
   function eventCard(e) {
     const v = e.venue;
@@ -75,6 +85,7 @@
           el('summary', { text: `Crew schedule (up to ${peak} on a day)` }), crewTable(e.crew))
         : el('p', { class: 'meta', text: 'Crew schedule coming soon.' }),
       el('p', { class: 'meta', text: `Event ${e.code}` }),
+      changesSent(requestForEvent.get(e.id)),
       e.status === 'Completed' ? null : changeControl(requestForEvent.get(e.id), true));
   }
   async function loadEvents() {
@@ -123,11 +134,7 @@
       el('p', { class: 'meta', text: `${STATUS_TEXT[r.status] || ''} ${r.ref} · sent ${fmtWhen(r.created_at)} by ${r.name} · ${people} ${people === 1 ? 'person' : 'people'}` }),
       el('details', {}, el('summary', { text: 'Crew requested' }),
         crewTable(r.crew.map((c) => ({ date: c.work_date, qty: c.qty, position: c.position + (c.details ? ` (${c.details})` : ''), start: c.call_time, end: '' })))),
-      (r.changes || []).length ? el('details', { class: 'changes-sent' },
-        el('summary', { text: `Your changes (${r.changes.length}${r.changes.some((c) => c.status === 'pending') ? ', being reviewed' : ''})` }),
-        el('ul', {}, r.changes.map((c) => el('li', {},
-          el('p', { class: 'meta', text: `${fmtWhen(c.created_at)} · ${c.status === 'pending' ? 'Being reviewed by O Double G' : 'Done'}` }),
-          el('ul', {}, c.summary.map((l) => el('li', { text: l }))))))) : null,
+      changesSent(r),
       changeControl(r, false));
   }
   async function loadRequests() {
@@ -135,9 +142,13 @@
     try {
       const out = await api('GET', '/api/requests');
       last = out.last;
-      box.replaceChildren(out.requests.length
-        ? el('ul', { class: 'cards' }, out.requests.map(requestCard))
-        : el('div', { class: 'empty' }, el('p', { text: 'No requests yet. Use "Request labor" to tell us about your next event.' })));
+      const shown = out.requests.filter((r) => !onEventsTab(r));
+      const moved = out.requests.length - shown.length;
+      const movedNote = moved ? el('p', { class: 'meta moved-note' }, `${moved} booked ${moved === 1 ? 'request is' : 'requests are'} on the `,
+        el('a', { href: '#events', text: 'Booked events', onclick: (ev) => { ev.preventDefault(); show('events'); } }), ' tab, where you can see your crew and make changes.') : null;
+      box.replaceChildren(...[shown.length
+        ? el('ul', { class: 'cards' }, shown.map(requestCard))
+        : el('div', { class: 'empty' }, el('p', { text: moved ? 'No open requests. Use "Request labor" to tell us about your next event.' : 'No requests yet. Use "Request labor" to tell us about your next event.' })), movedNote].filter(Boolean));
     } catch (err) {
       box.replaceChildren(el('p', { class: 'form-error', text: err.message }));
       loaded.requests = false;
@@ -153,7 +164,11 @@
   $('new-req').addEventListener('click', () => { startForm(); reqView('form'); $('event_name').focus(); });
   let editing = null; // the booked request being changed, or null for a new one
   $('back-list').addEventListener('click', () => reqView('list'));
-  $('done-back').addEventListener('click', () => { reqView('list'); loadRequests(); });
+  let backToEvents = false;
+  $('done-back').addEventListener('click', () => {
+    reqView('list');
+    if (backToEvents) { loaded.events = false; show('events'); } else loadRequests();
+  });
 
   // The form works like requests.odoubleg.com's, with the contact filled in.
   const FIELDS = ['event_name', 'venue', 'address', 'city_state', 'start_date', 'end_date', 'onsite_contact', 'notes', 'name', 'company', 'phone'];
@@ -278,6 +293,9 @@
         : 'We have your request and will be in touch about availability and price. You can follow it on the Labor requests tab.';
       $('done-changes').replaceChildren(...(was ? (out.changes || []).map((c) => el('li', { text: c })) : []));
       $('done-changes').hidden = !was;
+      backToEvents = !!(was && onEventsTab(was));
+      $('done-back').textContent = backToEvents ? 'Back to booked events' : 'See my requests';
+      loaded.events = false;
       editing = null;
       reqView('done');
       document.querySelector('#req-done-view h2').focus();
