@@ -12,14 +12,18 @@
 <body>
 <header><h1>O DOUBLE G &mdash; EQUIFAX FILE</h1></header>
 <main>
-  <form class="card login" id="f">
-    <h3>Sign in</h3>
+  <div class="card login">
+  <h3>Sign in</h3>
+  <div id="ms-signin" data-form="f"></div>
+  <form id="f">
     <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
     <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
     <button class="primary" type="submit">Sign in</button>
     <div class="error" id="err"></div>
   </form>
+  </div>
 </main>
+<script src="/js/msauth-button.js"></script>
 <script>
 document.getElementById('f').addEventListener('submit', async e => {
   e.preventDefault();
