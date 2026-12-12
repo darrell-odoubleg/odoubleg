@@ -4,7 +4,7 @@ const express = require('express');
 const session = require('express-session');
 const auth = require('./auth');
 const rq = require('./requests');
-const { sendAlert } = require('./notify');
+const { sendAlert, sendChangeAlert } = require('./notify');
 const lasso = require('./lasso');
 const db = require('./db');
 
@@ -126,6 +126,33 @@ app.post('/internal/client/requests', portalOnly, (req, res) => {
   sendAlert(ref, value, crew, portal).catch((e) => console.error(`Alert for ${ref} failed:`, e.message));
 });
 
+// A client changes a booked request. Same checks as a new request; the email is the
+// portal login's, never the form's.
+const portalChanges = new Map();
+app.put('/internal/client/requests/:ref', portalOnly, (req, res) => {
+  const email = portalEmail(req);
+  const clientId = portalClientId(req);
+  const clientName = String(req.query.client_name || '').trim().slice(0, 160);
+  if (!email || !Number.isInteger(clientId) || clientId <= 0) return res.status(400).json({ error: 'email and client_id are required' });
+  const recent = (portalChanges.get(email) || []).filter((t) => t > Date.now() - SUBMIT_WINDOW_MS);
+  if (recent.length >= 20) return res.status(429).json({ error: 'That\'s a lot of changes in one hour. Please try again later, or email requests@odoubleg.com.' });
+  const body = { ...(req.body || {}), email };
+  const { errors, value, crew } = rq.validate(body);
+  if (errors) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+  let out;
+  try {
+    out = rq.clientChange(String(req.params.ref), clientId, email, value, crew);
+  } catch (e) {
+    if (e instanceof rq.ChangeError) return res.status(e.message === 'Request not found' ? 404 : 409).json({ error: e.message });
+    throw e;
+  }
+  recent.push(Date.now());
+  portalChanges.set(email, recent);
+  res.json({ ok: true, ref: out.request.ref, event_name: out.request.event_name, changes: out.lines });
+  sendChangeAlert(out.request, out.lines, { email, client_id: clientId, client_name: clientName })
+    .catch((e) => console.error(`Change alert for ${out.request.ref} failed:`, e.message));
+});
+
 // Private inbox --------------------------------------------------------------
 app.post('/api/login', auth.login);
 app.post('/api/logout', auth.logout);
@@ -138,6 +165,7 @@ app.get('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   const r = rq.getRequest(Number(req.params.id));
   if (!r) return res.status(404).json({ error: 'Request not found' });
   r.lasso_ready = !!(process.env.LASSO_API_KEY && Number(process.env.LASSO_DIVISION_ID) && Number(process.env.LASSO_EVENT_STATUS_ID));
+  r.changes = rq.changesFor(r.id);
   res.json(r);
 });
 app.put('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
@@ -190,6 +218,41 @@ app.post('/api/admin/requests/:id/lasso', auth.requireAuth, async (req, res) => 
   } finally {
     creating.delete(id);
   }
+});
+
+// Client changes: compare with Lasso, apply, or mark handled -------------------------
+const staffName = (req) => (db.prepare('SELECT name FROM users WHERE id = ?').get(req.session.userId) || {}).name || '';
+app.get('/api/admin/requests/:id/lasso/now', auth.requireAuth, async (req, res) => {
+  const r = rq.getRequest(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  if (!r.lasso_event_id) return res.status(409).json({ error: 'This request is not in Lasso.' });
+  try {
+    const [event, opts] = await Promise.all([lasso.snapshot(r.lasso_event_id), lasso.options()]);
+    res.json({ event, positions: opts.positions });
+  } catch (e) { lassoFail(res, e); }
+});
+const syncing = new Set();
+app.post('/api/admin/requests/:id/lasso/apply', auth.requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const r = rq.getRequest(id);
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  if (!r.lasso_event_id) return res.status(409).json({ error: 'This request is not in Lasso.' });
+  if (syncing.has(id)) return res.status(409).json({ error: 'Already being updated. Wait a moment.' });
+  syncing.add(id);
+  try {
+    const out = await lasso.applySync(r.lasso_event_id, req.body || {}, r.ref);
+    const ids = (Array.isArray((req.body || {}).changes) ? req.body.changes : []).map(Number);
+    rq.markChanges(id, ids, 'applied', staffName(req));
+    res.json({ ok: true, ...out });
+  } catch (e) {
+    lassoFail(res, e);
+  } finally {
+    syncing.delete(id);
+  }
+});
+app.post('/api/admin/requests/:id/changes/handled', auth.requireAuth, (req, res) => {
+  const ids = (Array.isArray((req.body || {}).changes) ? req.body.changes : []).map(Number);
+  res.json({ ok: true, marked: rq.markChanges(Number(req.params.id), ids, 'handled', staffName(req)) });
 });
 
 app.use(express.static(PUBLIC));

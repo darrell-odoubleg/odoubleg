@@ -57,4 +57,36 @@ async function sendAlert(ref, value, crew, portal) {
   return true;
 }
 
-module.exports = { sendAlert, alertText };
+// A client changed a booked request from the client portal.
+async function sendChangeAlert(r, lines, portal) {
+  const { NOTIFY_TO, NOTIFY_FROM, SMTP_HOST, SMTP_PORT } = process.env;
+  if (!NOTIFY_TO || !SMTP_HOST) return false;
+  const transport = nodemailer.createTransport({
+    host: SMTP_HOST, port: Number(SMTP_PORT) || 25, secure: false, name: 'requests.odoubleg.com', connectionTimeout: 20000,
+  });
+  const text = [
+    `${portal.client_name || r.company || r.name} changed booked request ${r.ref} in the client portal.`,
+    `Changed by: ${portal.email}`,
+    '',
+    `Event: ${r.event_name}`,
+    '',
+    'What changed:',
+    ...lines.map((l) => `  - ${l}`),
+    '',
+    r.lasso_event_id
+      ? `This request is in Lasso as ${r.lasso_code || `event ${r.lasso_event_id}`}. Nothing has changed in Lasso yet: open the request and use "Apply to Lasso".`
+      : 'This request is not in Lasso yet. "Create in Lasso" will use the changed details.',
+    '',
+    'Open the inbox: https://requests.odoubleg.com/admin',
+  ].join('\n');
+  await transport.sendMail({
+    from: { name: 'O Double G Labor Requests', address: NOTIFY_FROM },
+    to: NOTIFY_TO,
+    replyTo: { name: r.name, address: r.email },
+    subject: `Change to booked request ${r.ref}: ${r.event_name}`,
+    text,
+  });
+  return true;
+}
+
+module.exports = { sendAlert, alertText, sendChangeAlert };

@@ -135,6 +135,8 @@ async function create(plan, request) {
     // The API requires both (null makes it fail with a 500), though events made in
     // the Lasso website leave them blank. Set in .env.
     division: Number(process.env.LASSO_DIVISION_ID), account_event_status: Number(process.env.LASSO_EVENT_STATUS_ID),
+    // Leaving these out also makes the API fail with a 500 (found 2026-12-12).
+    local_only: false, hide_client: false, hide_name: false,
   });
   cache = null;
 
@@ -165,4 +167,115 @@ async function create(plan, request) {
   return { event, warnings };
 }
 
-module.exports = { options, airportForZip, check, create, call, LassoError };
+// Updating an event made from a request (client changes, 2026-12-12) -------------------
+const hhmm = (t) => String(t || '').slice(0, 5);
+
+// What the event looks like in Lasso now, for staff to compare with the request.
+async function snapshot(eventId) {
+  const e = await call('GET', `/events/${eventId}`);
+  const names = new Map((await options()).positions.map((p) => [p.id, p.name]));
+  const crewOn = {};
+  for (const r of e.roster_positions || []) if (r.status === 'approved') crewOn[r.event_position] = (crewOn[r.event_position] || 0) + 1;
+  return {
+    id: e.id, code: e.code, name: e.name, date_begin: e.date_begin, date_end: e.date_end, status: e.status,
+    archived: !!e.date_archived,
+    positions: (e.positions || []).map((p) => {
+      const se = (p.schedule_entries || []).slice().sort((a, b) => (a.date + a.start_time).localeCompare(b.date + b.start_time));
+      return {
+        id: p.id, position: p.position, position_name: names.get(p.position) || `Position ${p.position}`, quantity: p.quantity,
+        note: p.note || '', crew: crewOn[p.id] || 0, shifts: se.length,
+        date: se[0] ? se[0].date : p.schedule_begin, start: se[0] ? hhmm(se[0].start_time) : '', end: se[0] ? hhmm(se[0].end_time) : '',
+      };
+    }),
+  };
+}
+
+// Puts staff's reviewed version into Lasso. body: { name, date_begin, date_end,
+// keep: [{ id, quantity, date, start, end, note }], remove: [id], add: [{ position, quantity, date, start, end, note }] }.
+// Returns { done: [...], warnings: [...] }. Only touches positions that belong to this event.
+async function applySync(eventId, body, ref) {
+  const b = body || {};
+  const name = str(b.name, 200);
+  const date_begin = str(b.date_begin, 10);
+  const date_end = str(b.date_end, 10);
+  if (!name) throw new LassoError('Enter the event name.');
+  if (!isDate(date_begin) || !isDate(date_end) || date_end < date_begin) throw new LassoError('Check the event dates.');
+  const line = (l, where, withPosition) => {
+    const x = { quantity: Number(l.quantity), date: str(l.date, 10), start: str(l.start, 5), end: str(l.end, 5), note: str(l.note, 2048) };
+    if (withPosition) {
+      x.position = Number(l.position);
+      if (!Number.isInteger(x.position) || x.position <= 0) throw new LassoError(`${where}: choose the Lasso position.`);
+    }
+    if (!Number.isInteger(x.quantity) || x.quantity < 1 || x.quantity > 500) throw new LassoError(`${where}: enter how many.`);
+    if (!isDate(x.date)) throw new LassoError(`${where}: enter the date.`);
+    if (!isTime(x.start) || !isTime(x.end)) throw new LassoError(`${where}: enter a start and end time.`);
+    return x;
+  };
+  const keep = (Array.isArray(b.keep) ? b.keep : []).slice(0, 100).map((l, n) => ({ id: Number(l.id), ...line(l, `Lasso line ${n + 1}`) }));
+  const remove = (Array.isArray(b.remove) ? b.remove : []).slice(0, 100).map(Number);
+  const add = (Array.isArray(b.add) ? b.add : []).slice(0, 60).map((l, n) => line(l, `New line ${n + 1}`, true));
+
+  const e = await call('GET', `/events/${eventId}`);
+  const mine = new Map((e.positions || []).map((p) => [p.id, p]));
+  for (const id of [...keep.map((k) => k.id), ...remove]) {
+    if (!mine.has(id)) throw new LassoError('A position has changed in Lasso since you opened this. Close it and open it again.');
+  }
+
+  const done = [];
+  const warnings = [];
+  if (name !== e.name || date_begin !== e.date_begin || date_end !== e.date_end) {
+    await call('PATCH', `/events/${eventId}`, { name, date_begin, date_end });
+    done.push('Event name and dates');
+  }
+  for (const k of keep) {
+    const p = mine.get(k.id);
+    const se = (p.schedule_entries || []).slice().sort((a, c) => (a.date + a.start_time).localeCompare(c.date + c.start_time));
+    try {
+      if (p.quantity !== k.quantity || (p.note || '') !== k.note || (se.length <= 1 && (p.schedule_begin !== k.date || p.schedule_end !== k.date))) {
+        await call('PATCH', `/event_positions/${k.id}`, {
+          quantity: k.quantity, note: k.note || null, ...(se.length <= 1 ? { schedule_begin: k.date, schedule_end: k.date } : {}),
+        });
+      }
+      if (se.length === 1) {
+        const x = se[0];
+        if (x.date !== k.date || hhmm(x.start_time) !== k.start || hhmm(x.end_time) !== k.end) {
+          await call('PATCH', `/schedule_entries/${x.id}`, { date: k.date, start_time: `${k.start}:00`, end_time: `${k.end}:00` });
+        }
+      } else if (se.length === 0) {
+        await call('POST', '/schedule_entries', { event: eventId, event_position: k.id, row: 1, date: k.date, start_time: `${k.start}:00`, end_time: `${k.end}:00`, type: 'shift' });
+      } else {
+        const f = se[0];
+        if (f.date !== k.date || hhmm(f.start_time) !== k.start || hhmm(f.end_time) !== k.end) {
+          warnings.push(`Position ${k.id} has ${se.length} shifts in Lasso; its shift times were not changed. Change them in Lasso.`);
+        }
+      }
+      done.push(`Updated position ${k.id}`);
+    } catch (err) { warnings.push(`Position ${k.id} was not updated: ${err.message}`); }
+  }
+  for (const id of remove) {
+    try { await call('DELETE', `/event_positions/${id}`); done.push(`Removed position ${id}`); } catch (err) { warnings.push(`Position ${id} was not removed: ${err.message}`); }
+  }
+  if (add.length) {
+    let group = (e.positions || []).map((p) => p.group).find(Boolean) || ((e.groups || [])[0] || {}).id;
+    if (group && typeof group === 'object') group = group.id;
+    try {
+      if (!group) group = (await call('POST', '/event_groups', { event: eventId, name: name.slice(0, 256), venue: e.venue, sequence: 1 })).id;
+      let seq = (e.positions || []).length;
+      for (const [n, l] of add.entries()) {
+        try {
+          const pos = await call('POST', '/event_positions', {
+            event: eventId, group, position: l.position, quantity: l.quantity,
+            rate_setting: 'crew_default', status: 'pending', opportunity_type: 'invite',
+            schedule_begin: l.date, schedule_end: l.date, sequence: seq++, note: l.note || null, label: ref || null,
+          });
+          await call('POST', '/schedule_entries', { event: eventId, event_position: pos.id, row: 1, date: l.date, start_time: `${l.start}:00`, end_time: `${l.end}:00`, type: 'shift' });
+          done.push(`Added position ${pos.id}`);
+        } catch (err) { warnings.push(`New line ${n + 1} was not fully added: ${err.message}`); }
+      }
+    } catch (err) { warnings.push(`New lines were not added: ${err.message}`); }
+  }
+  cache = null;
+  return { done, warnings };
+}
+
+module.exports = { options, airportForZip, check, create, call, LassoError, snapshot, applySync };
