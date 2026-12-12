@@ -6,17 +6,71 @@
 //
 // 2. Emails to clients (welcome / set-password links) need a real mailbox, because
 //    this server's IPv6 address has no reverse DNS and Gmail etc. refuse direct mail.
-//    Off until CLIENT_SMTP_HOST/USER/PASS are set (e.g. smtp.office365.com:587 with
-//    an O Double G mailbox). Until then staff copy the link from /staff and send it.
+//    Sent from requests@odoubleg.com (a shared mailbox, so no password) through
+//    Microsoft Graph with an app registration in the O Double G tenant that has the
+//    Mail.Send application permission: CLIENT_MAIL_TENANT_ID / CLIENT_MAIL_CLIENT_ID /
+//    CLIENT_MAIL_CLIENT_SECRET / CLIENT_MAIL_FROM. (CLIENT_SMTP_* also works for a
+//    mailbox with SMTP AUTH.) Until one is set, staff copy the link from /staff.
 const nodemailer = require('nodemailer');
 
-function clientMailReady() {
+const graphReady = () => {
+  const e = process.env;
+  return !!(e.CLIENT_MAIL_TENANT_ID && e.CLIENT_MAIL_CLIENT_ID && e.CLIENT_MAIL_CLIENT_SECRET && e.CLIENT_MAIL_FROM);
+};
+const smtpReady = () => {
   const { CLIENT_SMTP_HOST, CLIENT_SMTP_USER, CLIENT_SMTP_PASS } = process.env;
   return !!(CLIENT_SMTP_HOST && CLIENT_SMTP_USER && CLIENT_SMTP_PASS);
+};
+function clientMailReady() {
+  return graphReady() || smtpReady();
+}
+
+let graphToken = null;
+async function graphAccessToken() {
+  if (graphToken && graphToken.expires > Date.now() + 60000) return graphToken.value;
+  const e = process.env;
+  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(e.CLIENT_MAIL_TENANT_ID)}/oauth2/v2.0/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: e.CLIENT_MAIL_CLIENT_ID,
+      client_secret: e.CLIENT_MAIL_CLIENT_SECRET,
+      scope: 'https://graph.microsoft.com/.default',
+      grant_type: 'client_credentials',
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.access_token) throw new Error(`Microsoft sign-in failed: ${out.error_description || out.error || res.status}`);
+  graphToken = { value: out.access_token, expires: Date.now() + (out.expires_in || 3600) * 1000 };
+  return graphToken.value;
+}
+
+async function sendViaGraph({ to, subject, text }) {
+  const from = process.env.CLIENT_MAIL_FROM;
+  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(from)}/sendMail`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await graphAccessToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: {
+        subject,
+        body: { contentType: 'Text', content: text },
+        from: { emailAddress: { name: 'O Double G Live Productions', address: from } },
+        toRecipients: [{ emailAddress: { address: to } }],
+      },
+      saveToSentItems: true,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (res.status !== 202) {
+    const out = await res.json().catch(() => ({}));
+    throw new Error(`Graph sendMail ${res.status}: ${(out.error && out.error.message) || ''}`);
+  }
+  return true;
 }
 
 async function sendToClient({ to, subject, text }) {
-  if (!clientMailReady()) return false;
+  if (graphReady()) return sendViaGraph({ to, subject, text });
+  if (!smtpReady()) return false;
   const e = process.env;
   const transport = nodemailer.createTransport({
     host: e.CLIENT_SMTP_HOST,
@@ -85,4 +139,4 @@ function resetText(name, link) {
   ].join('\n');
 }
 
-module.exports = { clientMailReady, sendToClient, alertStaff, welcomeText, resetText };
+module.exports = { clientMailReady, graphReady, sendToClient, alertStaff, welcomeText, resetText };
