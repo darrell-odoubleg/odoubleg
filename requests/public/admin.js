@@ -42,7 +42,7 @@
       type: 'button', 'aria-current': String(r.id === current), onclick: () => open(r.id),
     },
       el('span', { class: 'req-title' }, el('span', {}, r.event_name), el('span', { class: `badge ${r.status}` }, r.status)),
-      el('span', { class: 'req-sub' }, `${r.name}${r.company ? `, ${r.company}` : ''}`, r.source === 'portal' ? el('span', { class: 'tag' }, 'FRA portal') : null),
+      el('span', { class: 'req-sub' }, `${r.name}${r.company ? `, ${r.company}` : ''}`, r.source === 'portal' ? el('span', { class: 'tag' }, 'Client portal') : null),
       el('span', { class: 'req-sub' }, `${span(r.start_date, r.end_date)} · ${r.city_state} · ${r.people} ${r.people === 1 ? 'person' : 'people'}`)))));
   }
 
@@ -74,7 +74,7 @@
     d.hidden = false;
     d.replaceChildren(
       el('div', { class: 'head-row' },
-        el('div', {}, el('h2', {}, r.event_name), el('p', { class: 'muted' }, `${r.ref} · received ${when(r.created_at)}${r.source === 'portal' ? ` · from the FRA client portal (${r.portal_email})` : ''}`))),
+        el('div', {}, el('h2', {}, r.event_name), el('p', { class: 'muted' }, `${r.ref} · received ${when(r.created_at)}${r.source === 'portal' ? ` · from the client portal (${r.portal_client_name ? `${r.portal_client_name}, ` : ''}${r.portal_email})` : ''}`))),
       el('h3', {}, 'Event'),
       el('dl', {},
         row('Dates', span(r.start_date, r.end_date)), row('Venue', r.venue), row('Address', r.address),

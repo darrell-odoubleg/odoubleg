@@ -90,8 +90,8 @@ const saveRequest = db.transaction((value, crew, portal) => {
   const ref = newRef();
   const { lastInsertRowid } = insertRequest.run({ ...value, ref });
   if (portal) {
-    db.prepare("UPDATE requests SET source = 'portal', portal_email = ?, portal_venue_id = ? WHERE id = ?")
-      .run(portal.email, portal.venue_id, lastInsertRowid);
+    db.prepare("UPDATE requests SET source = 'portal', portal_email = ?, portal_client_id = ?, portal_client_name = ? WHERE id = ?")
+      .run(portal.email, portal.client_id, portal.client_name, lastInsertRowid);
   }
   for (const c of crew) insertCrew.run(lastInsertRowid, c.position, c.qty, c.work_date, c.call_time, c.hours, c.details);
   return ref;
@@ -117,15 +117,18 @@ function updateRequest(id, { status, internal_notes }) {
     .run(status, text(internal_notes, 5000), id).changes;
 }
 
-// For the FRA client portal: requests sent for these Venues records, newest first,
-// and the contact details this login used last time (to fill the form in again).
-function portalList(email, venueIds) {
-  const ids = venueIds.filter((n) => Number.isInteger(n) && n > 0);
-  const requests = ids.length ? db.prepare(`SELECT r.ref, r.status, r.event_name, r.start_date, r.end_date, r.created_at,
-      r.portal_venue_id AS venue_id, COALESCE(SUM(c.qty), 0) AS people
+// For the O Double G client portal (client.odoubleg.com): every request any login of
+// this client account sent, newest first, with its crew lines, and the contact details
+// this login used last time (to fill the form in again).
+function portalList(email, clientId) {
+  const requests = db.prepare(`SELECT r.id, r.ref, r.status, r.event_name, r.venue, r.city_state, r.start_date, r.end_date,
+      r.created_at, r.updated_at, r.name, r.portal_email, COALESCE(SUM(c.qty), 0) AS people
     FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
-    WHERE r.source = 'portal' AND r.portal_venue_id IN (${ids.map(() => '?').join(',')})
-    GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC LIMIT 100`).all(...ids) : [];
+    WHERE r.source = 'portal' AND r.portal_client_id = ?
+    GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC LIMIT 200`).all(clientId);
+  const crew = db.prepare(`SELECT position, qty, work_date, call_time, hours, details FROM request_crew
+    WHERE request_id = ? ORDER BY work_date, call_time, id`);
+  for (const r of requests) { r.crew = crew.all(r.id); delete r.id; }
   const last = db.prepare(`SELECT name, company, phone, onsite_contact FROM requests
     WHERE portal_email = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1`).get(email) || null;
   return { requests, last };
