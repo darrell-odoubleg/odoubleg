@@ -13,6 +13,7 @@ declare -A APPS=(
   [equifax]=/var/www/equifax-odoubleg
   [rentals]=/var/www/rentals-odoubleg
   [requests]=/var/www/requests-odoubleg
+  [client]=/var/www/client-odoubleg
 )
 for prefix in "${!APPS[@]}"; do
   src=${APPS[$prefix]}
