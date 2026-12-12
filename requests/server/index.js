@@ -4,7 +4,7 @@ const express = require('express');
 const session = require('express-session');
 const auth = require('./auth');
 const rq = require('./requests');
-const { sendAlert, sendChangeAlert } = require('./notify');
+const { sendAlert, sendChangeAlert, sendBooked, bookedMailReady } = require('./notify');
 const lasso = require('./lasso');
 const db = require('./db');
 
@@ -166,6 +166,7 @@ app.get('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   if (!r) return res.status(404).json({ error: 'Request not found' });
   r.lasso_ready = !!(process.env.LASSO_API_KEY && Number(process.env.LASSO_DIVISION_ID) && Number(process.env.LASSO_EVENT_STATUS_ID));
   r.changes = rq.changesFor(r.id);
+  r.booked_mail_ready = bookedMailReady();
   res.json(r);
 });
 app.put('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
@@ -174,6 +175,27 @@ app.put('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   if (!rq.updateRequest(Number(req.params.id), { status, internal_notes })) return res.status(404).json({ error: 'Request not found' });
   res.json({ ok: true });
 });
+// Email the client that their request is booked (ticked on Save, or the button).
+const mailing = new Set();
+app.post('/api/admin/requests/:id/email-booked', auth.requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  const r = rq.getRequest(id);
+  if (!r) return res.status(404).json({ error: 'Request not found' });
+  if (r.status !== 'Booked') return res.status(409).json({ error: 'Mark the request Booked and save first.' });
+  if (mailing.has(id)) return res.status(409).json({ error: 'Already sending.' });
+  mailing.add(id);
+  try {
+    const to = await sendBooked(r);
+    db.prepare("UPDATE requests SET booked_email_at = datetime('now'), booked_email_by = ? WHERE id = ?").run(staffName(req), id);
+    res.json({ ok: true, to });
+  } catch (e) {
+    console.error(`Booked email for ${r.ref} failed:`, e.message);
+    res.status(502).json({ error: e.message });
+  } finally {
+    mailing.delete(id);
+  }
+});
+
 app.delete('/api/admin/requests/:id', auth.requireAuth, (req, res) => {
   if (!rq.deleteRequest(Number(req.params.id))) return res.status(404).json({ error: 'Request not found' });
   res.json({ ok: true });

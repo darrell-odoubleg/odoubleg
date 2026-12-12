@@ -89,4 +89,67 @@ async function sendChangeAlert(r, lines, portal) {
   return true;
 }
 
-module.exports = { sendAlert, alertText, sendChangeAlert };
+// Booking confirmation to the client (2026-12-12), sent as requests@odoubleg.com
+// through Microsoft Graph so it lands like the portal's other client emails.
+const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtDay = (s) => { const [y, m, d] = s.split('-').map(Number); return `${DAYN[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${MON[m - 1]} ${d}, ${y}`; };
+const bookedMailReady = () => !!(process.env.BOOKED_MAIL_TENANT_ID && process.env.BOOKED_MAIL_CLIENT_ID && process.env.BOOKED_MAIL_CLIENT_SECRET && process.env.BOOKED_MAIL_FROM);
+
+function bookedText(r) {
+  const first = (r.name || '').trim().split(/\s+/)[0] || 'there';
+  const people = r.crew.reduce((n, c) => n + c.qty, 0);
+  return [
+    `Hi ${first},`,
+    '',
+    `Good news: your labor request ${r.ref} is booked.`,
+    '',
+    `Event: ${r.event_name}`,
+    `Dates: ${r.start_date === r.end_date ? fmtDay(r.start_date) : `${fmtDay(r.start_date)} to ${fmtDay(r.end_date)}`}`,
+    r.venue ? `Venue: ${r.venue}${r.city_state ? `, ${r.city_state}` : ''}` : (r.city_state ? `Where: ${r.city_state}` : null),
+    r.onsite_contact ? `On-site contact: ${r.onsite_contact}` : null,
+    '',
+    `Crew (${people} ${people === 1 ? 'person' : 'people'}):`,
+    ...r.crew.map((c) => `  - ${fmtDay(c.work_date)}: ${c.qty} × ${c.position}${c.call_time ? `, call ${fmtTime(c.call_time)}` : ''}${c.hours ? `, about ${c.hours} hrs` : ''}${c.details ? ` (${c.details})` : ''}`),
+    '',
+    'We\'re scheduling your crew now. Crew names appear on the Booked events tab of the client portal once they\'re confirmed.',
+    r.source === 'portal'
+      ? 'Need to change something? Sign in at https://client.odoubleg.com, open Labor requests and use "Change this request".'
+      : 'Need to change something? Just reply to this email.',
+    '',
+    'Thank you for working with us.',
+    'O Double G Live Productions',
+  ].filter((l) => l !== null).join('\n');
+}
+
+async function sendBooked(r) {
+  const e = process.env;
+  if (!bookedMailReady()) throw new Error('Booking emails are not set up (BOOKED_MAIL_* in .env).');
+  const tok = await fetch(`https://login.microsoftonline.com/${e.BOOKED_MAIL_TENANT_ID}/oauth2/v2.0/token`, {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: e.BOOKED_MAIL_CLIENT_ID, client_secret: e.BOOKED_MAIL_CLIENT_SECRET, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
+    signal: AbortSignal.timeout(20000),
+  }).then((x) => x.json());
+  if (!tok.access_token) throw new Error(`Microsoft sign-in for email failed: ${tok.error_description || tok.error || 'no token'}`);
+  const to = r.portal_email || r.email;
+  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(e.BOOKED_MAIL_FROM)}/sendMail`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: {
+        subject: `Booked: ${r.event_name} (${r.ref})`,
+        body: { contentType: 'Text', content: bookedText(r) },
+        toRecipients: [{ emailAddress: { address: to } }],
+      },
+      saveToSentItems: true,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    const out = await res.json().catch(() => ({}));
+    throw new Error(`Email failed (${res.status}): ${(out.error && out.error.message) || ''}`);
+  }
+  return to;
+}
+
+module.exports = { sendAlert, alertText, sendChangeAlert, sendBooked, bookedText, bookedMailReady };
