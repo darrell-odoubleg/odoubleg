@@ -123,7 +123,7 @@ function updateRequest(id, { status, internal_notes }) {
 // this login used last time (to fill the form in again).
 function portalList(email, clientId) {
   const requests = db.prepare(`SELECT r.id, r.ref, r.status, r.event_name, r.venue, r.address, r.city_state, r.start_date, r.end_date,
-      r.onsite_contact, r.notes, r.company, r.phone,
+      r.onsite_contact, r.notes, r.company, r.phone, r.lasso_event_id,
       r.created_at, r.updated_at, r.name, r.portal_email, COALESCE(SUM(c.qty), 0) AS people
     FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
     WHERE r.source = 'portal' AND r.portal_client_id = ?

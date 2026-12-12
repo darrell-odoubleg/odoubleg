@@ -160,7 +160,7 @@ async function create(plan, request) {
         event: event.id, group, position: l.position, quantity: l.quantity,
         rate_setting: 'crew_default', status: 'pending', opportunity_type: 'invite',
         schedule_begin: l.date, schedule_end: l.date, sequence: n, note: l.note || null,
-        label: request.ref,
+        external_code: request.ref,
       });
       await call('POST', '/schedule_entries', {
         event: event.id, event_position: pos.id, row: 1, date: l.date,
@@ -272,7 +272,7 @@ async function applySync(eventId, body, ref) {
           const pos = await call('POST', '/event_positions', {
             event: eventId, group, position: l.position, quantity: l.quantity,
             rate_setting: 'crew_default', status: 'pending', opportunity_type: 'invite',
-            schedule_begin: l.date, schedule_end: l.date, sequence: seq++, note: l.note || null, label: ref || null,
+            schedule_begin: l.date, schedule_end: l.date, sequence: seq++, note: l.note || null, external_code: ref || null,
           });
           await call('POST', '/schedule_entries', { event: eventId, event_position: pos.id, row: 1, date: l.date, start_time: `${l.start}:00`, end_time: `${l.end}:00`, type: 'shift' });
           done.push(`Added position ${pos.id}`);
