@@ -32,9 +32,10 @@
       el('h4', { text: `${fmtDate(day, true)} · ${lines.reduce((n, l) => n + l.qty, 0)} crew` }),
       el('table', {}, el('tbody', {}, lines.map((l) => el('tr', {},
         el('td', { class: 'n', text: `${l.qty} ×` }),
-        el('td', {}, l.position, l.names ? el('span', { class: 'crew-names', text: l.names.length
+        el('td', { class: 'p', text: l.position }),
+        el('td', { class: 'crew-names', text: !l.names ? '' : l.names.length
           ? `${l.names.join(', ')}${l.qty > l.names.length ? ` · ${l.qty - l.names.length} open` : ''}`
-          : 'Crew being scheduled' }) : null),
+          : 'Crew being scheduled' }),
         el('td', { class: 't', text: l.start ? `${fmtTime(l.start)}${l.end ? ` – ${fmtTime(l.end)}` : ''}` : '' }),
       )))),
     ]));
