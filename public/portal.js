@@ -107,8 +107,12 @@
         el('ul', {}, r.changes.map((c) => el('li', {},
           el('p', { class: 'meta', text: `${fmtWhen(c.created_at)} · ${c.status === 'pending' ? 'Being reviewed by O Double G' : 'Done'}` }),
           el('ul', {}, c.summary.map((l) => el('li', { text: l }))))))) : null,
-      r.editable ? el('div', { class: 'card-actions' },
-        el('button', { class: 'btn btn-quiet', type: 'button', text: 'Change this request', onclick: () => { startForm(r); reqView('form'); $('event_name').focus(); } })) : null);
+      r.editable && r.change_locked ? el('div', { class: 'card-actions' },
+        el('p', { class: 'locked-note' }, 'Changes can not be made here within a week of the event. Please call ',
+          el('a', { href: `tel:+1${String(r.change_phone).replace(/\D/g, '')}`, text: r.change_phone }), '.')) : null,
+      r.editable && !r.change_locked ? el('div', { class: 'card-actions' },
+        el('button', { class: 'btn btn-quiet', type: 'button', text: 'Change this request', onclick: () => { startForm(r); reqView('form'); $('event_name').focus(); } }),
+        el('p', { class: 'hint', text: 'Changes can be made here until one week before the event.' })) : null);
   }
   async function loadRequests() {
     const box = $('requests');
