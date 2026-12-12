@@ -67,10 +67,10 @@ app.post('/api/requests', (req, res) => {
   sendAlert(ref, value, crew).catch((e) => console.error(`Alert for ${ref} failed:`, e.message));
 });
 
-// FRA client portal (client.franromeoagency.com) --------------------------------
-// Server to server on this machine only: the portal checks who the client is and
-// which Venues records they may see, then calls these with REQUESTS_PORTAL_KEY.
-// nginx always adds X-Forwarded-For, so its absence means a direct local call.
+// O Double G client portal (client.odoubleg.com) ------------------------------------
+// Server to server on this machine only: the portal checks who the client is, then
+// calls these with REQUESTS_PORTAL_KEY. nginx always adds X-Forwarded-For, so its
+// absence means a direct local call.
 const crypto = require('crypto');
 function portalOnly(req, res, next) {
   const key = process.env.REQUESTS_PORTAL_KEY || '';
@@ -81,24 +81,26 @@ function portalOnly(req, res, next) {
   next();
 }
 const portalEmail = (req) => String(req.query.email || '').trim().toLowerCase();
-const portalVenueIds = (req) => String(req.query.venue_ids || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+const portalClientId = (req) => Number(req.query.client_id);
 
 app.get('/internal/client/requests', portalOnly, (req, res) => {
   const email = portalEmail(req);
-  if (!email) return res.status(400).json({ error: 'email is required' });
-  res.json(rq.portalList(email, portalVenueIds(req)));
+  const clientId = portalClientId(req);
+  if (!email || !Number.isInteger(clientId) || clientId <= 0) return res.status(400).json({ error: 'email and client_id are required' });
+  res.json(rq.portalList(email, clientId));
 });
 
 const portalSubmits = new Map();
 app.post('/internal/client/requests', portalOnly, (req, res) => {
   const email = portalEmail(req);
-  const venueId = Number(req.query.venue_id);
-  if (!email || !Number.isInteger(venueId) || venueId <= 0) return res.status(400).json({ error: 'email and venue_id are required' });
+  const clientId = portalClientId(req);
+  const clientName = String(req.query.client_name || '').trim().slice(0, 160);
+  if (!email || !Number.isInteger(clientId) || clientId <= 0) return res.status(400).json({ error: 'email and client_id are required' });
   const recent = (portalSubmits.get(email) || []).filter((t) => t > Date.now() - SUBMIT_WINDOW_MS);
   if (recent.length >= 10) return res.status(429).json({ error: 'That\'s a lot of requests in one hour. Please try again later, or email requests@odoubleg.com.' });
   const { errors, value, crew } = rq.validate(req.body || {});
   if (errors) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
-  const portal = { email, venue_id: venueId };
+  const portal = { email, client_id: clientId, client_name: clientName };
   const ref = rq.saveRequest(value, crew, portal);
   recent.push(Date.now());
   portalSubmits.set(email, recent);

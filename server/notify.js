@@ -14,8 +14,8 @@ const fmtTime = (t) => {
 function alertText(ref, v, crew, portal) {
   const people = crew.reduce((s, c) => s + c.qty, 0);
   const lines = [
-    `New labor request ${ref}${portal ? ' (from the FRA client portal)' : ''}`,
-    portal ? `Portal login: ${portal.email}` : null,
+    `New labor request ${ref}${portal ? ' (from the client portal)' : ''}`,
+    portal ? `Portal login: ${portal.email}${portal.client_name ? ` (${portal.client_name})` : ''}` : null,
     '',
     `Event:   ${v.event_name}`,
     `Dates:   ${v.start_date === v.end_date ? v.start_date : `${v.start_date} to ${v.end_date}`}`,
