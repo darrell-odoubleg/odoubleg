@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Client Portal Staff | O Double G</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap masthead-in">
+    <a class="brand" href="/staff">O Double G <span>Client Portal Staff</span></a>
+    <div class="admin-top"><span id="me" class="who"></span><button id="logout" class="link-btn" type="button">Sign out</button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="admin-head"><h1>Clients</h1><button id="add-client" class="btn btn-go" type="button">+ Add client</button></div>
+  <p id="mail-note" class="notice" hidden>Emails to clients aren't set up yet. When you add a login or make a password link, copy the link and send it to the client yourself.</p>
+  <div class="staff-grid">
+    <div>
+      <ul id="clients" class="client-list"></ul>
+      <p id="no-clients" class="muted" hidden>No clients yet. Add one to get started.</p>
+    </div>
+    <div id="detail"><div class="empty"><p>Pick a client, or add one.</p></div></div>
+  </div>
+</main>
+<script src="/common.js"></script>
+<script src="/staff.js"></script>
+</body>
+</html>
