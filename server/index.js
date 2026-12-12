@@ -34,6 +34,24 @@ app.use(session({
   cookie: { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 12 * 60 * 60 * 1000 },
 }));
 
+// Microsoft 365 sign-in (O Double G tenant, 2026-12-12): any O Double G account may
+// sign in; one without a login here gets one (with an unusable random password).
+require('./msauth').mount(app, {
+  signIn: (req, p) => {
+    const udb = require('./db');
+    let u = udb.prepare('SELECT * FROM users WHERE email = ?').get(p.email);
+    if (!u) {
+      const pw = require('./auth').hashPassword(require('crypto').randomBytes(24).toString('hex'));
+      const id = udb.prepare('INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)').run(p.email, p.name, pw).lastInsertRowid;
+      u = udb.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+    return u;
+  },
+  setSession: (req, u) => { req.session.userId = u.id; },
+  after: '/admin',
+  loginPage: '/login.html',
+});
+
 // Public ---------------------------------------------------------------------
 app.get('/api/positions', (req, res) => res.json(rq.POSITIONS));
 
