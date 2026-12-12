@@ -30,14 +30,17 @@
     for (const l of crew) { if (!byDay.has(l.date)) byDay.set(l.date, []); byDay.get(l.date).push(l); }
     return el('div', { class: 'crew-days' }, [...byDay].map(([day, lines]) => [
       el('h4', { text: `${fmtDate(day, true)} · ${lines.reduce((n, l) => n + l.qty, 0)} crew` }),
-      el('table', {}, el('tbody', {}, lines.map((l) => el('tr', {},
-        el('td', { class: 'n', text: `${l.qty} ×` }),
-        el('td', { class: 'p', text: l.position }),
-        el('td', { class: 'crew-names', text: !l.names ? '' : l.names.length
-          ? `${l.names.join(', ')}${l.qty > l.names.length ? ` · ${l.qty - l.names.length} open` : ''}`
-          : 'Crew being scheduled' }),
-        el('td', { class: 't', text: l.start ? `${fmtTime(l.start)}${l.end ? ` – ${fmtTime(l.end)}` : ''}` : '' }),
-      )))),
+      el('ul', { class: 'crew-list' }, lines.map((l) => {
+        const open = l.names ? Math.max(0, l.qty - l.names.length) : 0;
+        return el('li', { class: 'crew-pos' },
+          el('div', { class: 'crew-head' },
+            el('span', { class: 'n', text: `${l.qty} ×` }),
+            el('span', { class: 'p', text: l.position }),
+            el('span', { class: 't', text: l.start ? `${fmtTime(l.start)}${l.end ? ` – ${fmtTime(l.end)}` : ''}` : '' })),
+          l.names ? el('ul', { class: 'crew-people' },
+            l.names.map((name) => el('li', { text: name })),
+            Array.from({ length: open }, () => el('li', { class: 'open', text: l.names.length ? 'Open spot' : 'Crew being scheduled' }))) : null);
+      })),
     ]));
   }
   function eventCard(e) {
