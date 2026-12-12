@@ -39,7 +39,12 @@ async function all(path) {
 let cache = null;
 async function options() {
   if (cache && Date.now() - cache.at < 5 * 60 * 1000) return cache.data;
-  const [clients, venues, positions] = await Promise.all([all('/clients'), all('/venues'), all('/positions')]);
+  const [clients, venues, positions, events] = await Promise.all([all('/clients'), all('/venues'), all('/positions'), all('/events')]);
+  // Each client's usual venue: the one most of their Lasso events are at.
+  const counts = {};
+  for (const e of events) if (e.client && e.venue) ((counts[e.client] ||= {})[e.venue] = (counts[e.client][e.venue] || 0) + 1);
+  const usualVenue = {};
+  for (const [c, vs] of Object.entries(counts)) usualVenue[c] = Number(Object.entries(vs).sort((a, b) => b[1] - a[1])[0][0]);
   const byName = (a, b) => a.name.localeCompare(b.name);
   const data = {
     clients: clients.filter((c) => c.status !== 'inactive').map((c) => ({ id: c.id, name: c.name })).sort(byName),
@@ -47,6 +52,7 @@ async function options() {
       id: v.id, name: v.name, locality: v.locality, region: v.region, airport: v.airport,
     })).sort(byName),
     positions: positions.filter((p) => p.status !== 'inactive').map((p) => ({ id: p.id, name: p.name })).sort(byName),
+    usualVenue,
   };
   cache = { at: Date.now(), data };
   return data;

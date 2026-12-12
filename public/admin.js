@@ -192,7 +192,11 @@
     const clientNew = field('New client name', clientName);
 
     // Venue: match by name.
-    const venueMatch = venueFor(opts.venues, r.venue, city);
+    // Venue: an exact name match, else the client's usual Lasso venue (where most of
+    // their events are, e.g. Pacific Steel for Montana Expo Park), else a partial match.
+    const usual = (id) => opts.venues.find((v) => v.id === (opts.usualVenue || {})[id]);
+    const exactVenue = opts.venues.find((v) => same(v.name, r.venue));
+    const venueMatch = exactVenue || (clientMatch && usual(clientMatch.id)) || venueFor(opts.venues, r.venue, city);
     const venue = el('select', { id: 'l-venue' },
       el('option', { value: '' }, 'Choose a venue…'),
       el('option', { value: 'new' }, '+ New venue'),
@@ -223,7 +227,13 @@
         el('div', { class: 'inline' }, nv.airport, lookup, airMsg)));
 
     const sync = () => { clientNew.hidden = client.value !== 'new'; venueNew.hidden = venue.value !== 'new'; };
-    client.addEventListener('change', sync);
+    let venueTouched = false;
+    venue.addEventListener('change', () => { venueTouched = true; });
+    client.addEventListener('change', () => {
+      const u = !exactVenue && !venueTouched && usual(Number(client.value));
+      if (u) venue.value = String(u.id);
+      sync();
+    });
     venue.addEventListener('change', sync);
     sync();
     if (venue.value === 'new' && zipGuess) lookup.click();
