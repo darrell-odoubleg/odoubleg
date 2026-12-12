@@ -70,6 +70,24 @@
     const status = el('select', { id: 'd-status' }, statuses.map((s) => el('option', { value: s, selected: s === r.status }, s)));
     const notes = el('textarea', { id: 'd-notes', rows: 4, maxLength: 5000, value: r.internal_notes });
     const msg = el('span', { class: 'muted', role: 'status' });
+    const to = r.portal_email || r.email;
+    // Booking email: a tick box when changing to Booked, a button once it's Booked.
+    const mailTick = el('input', { type: 'checkbox', id: 'd-mail', checked: true });
+    const mailRow = el('div', { class: 'field mail-row' }, el('label', { class: 'inline', htmlFor: 'd-mail' }, mailTick, ` Email ${to} that it's booked`));
+    const showTick = () => { mailRow.hidden = !r.booked_mail_ready || r.status === 'Booked' || status.value !== 'Booked'; };
+    status.addEventListener('change', showTick);
+    showTick();
+    const mailMsg = el('span', { class: 'muted', role: 'status' });
+    const sendBooked = async () => (await api(`/api/admin/requests/${id}/email-booked`, { method: 'POST' })).to;
+    const mailBox = r.status === 'Booked' && r.booked_mail_ready ? el('div', { class: 'save-row' },
+      el('button', { class: 'btn btn-quiet', type: 'button', onclick: async (e) => {
+        if (!confirm(`${r.booked_email_at ? 'Send the booking email again' : 'Email the booking confirmation'} to ${to}?`)) return;
+        e.target.disabled = true;
+        mailMsg.textContent = 'Sending…';
+        try { await sendBooked(); await open(id); } catch (ex) { mailMsg.textContent = ex.message; e.target.disabled = false; }
+      } }, r.booked_email_at ? 'Send booking email again' : 'Email booking confirmation'),
+      el('span', { class: 'muted' }, r.booked_email_at ? `Booking email sent ${when(r.booked_email_at)}${r.booked_email_by ? ` by ${r.booked_email_by}` : ''}.` : 'No booking email sent yet.'),
+      mailMsg) : null;
 
     const d = $('detail');
     d.hidden = false;
@@ -97,19 +115,26 @@
       lassoSection(r),
       el('h3', {}, 'Your notes'),
       el('div', { class: 'field' }, el('label', { htmlFor: 'd-status' }, 'Status'), status),
+      mailRow,
       el('div', { class: 'field' }, el('label', { htmlFor: 'd-notes' }, 'Private notes'), notes),
       el('div', { class: 'save-row' },
         el('button', { class: 'btn btn-go', type: 'button', onclick: async () => {
           msg.textContent = 'Saving…';
+          const email = !mailRow.hidden && mailTick.checked;
+          let note = 'Saved';
           try {
             await api(`/api/admin/requests/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: status.value, internal_notes: notes.value }) });
+            if (email) {
+              try { note = `Saved, and the booking email went to ${await sendBooked()}.`; } catch (ex) { note = `Saved, but the booking email failed: ${ex.message}`; }
+            }
             await load();
             await open(id);
             const m = document.querySelector('.save-row [role=status]');
-            if (m) m.textContent = 'Saved';
+            if (m) m.textContent = note;
           } catch (e) { msg.textContent = e.message; }
         } }, 'Save'),
         msg),
+      mailBox,
       el('div', { class: 'save-row' },
         el('button', { class: 'btn-del', type: 'button', onclick: async () => {
           if (!confirm(`Delete request ${r.ref} for ${r.event_name}? This can't be undone.`)) return;

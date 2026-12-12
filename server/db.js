@@ -56,7 +56,7 @@ const columns = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.nam
 // (client.odoubleg.com, 2026-12-12) uses portal_client_id / portal_client_name.
 for (const [col, type] of [['lasso_event_id', 'INTEGER'], ['lasso_code', 'TEXT'], ['lasso_created_at', 'TEXT'], ['lasso_created_by', 'TEXT'],
   ['source', "TEXT NOT NULL DEFAULT 'web'"], ['portal_email', 'TEXT'], ['portal_venue_id', 'INTEGER'],
-  ['portal_client_id', 'INTEGER'], ['portal_client_name', 'TEXT']]) {
+  ['portal_client_id', 'INTEGER'], ['portal_client_name', 'TEXT'], ['booked_email_at', 'TEXT'], ['booked_email_by', 'TEXT']]) {
   if (!columns.includes(col)) db.exec(`ALTER TABLE requests ADD COLUMN ${col} ${type}`);
 }
 
