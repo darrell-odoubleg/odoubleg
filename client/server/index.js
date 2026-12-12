@@ -161,6 +161,26 @@ app.post('/api/requests', auth.requireClient, async (req, res) => {
   } catch { unreachable(res); }
 });
 
+// A client changes one of their booked requests; staff review it before Lasso changes.
+app.put('/api/requests/:ref', auth.requireClient, async (req, res) => {
+  const ref = String(req.params.ref || '');
+  if (!/^L-[A-Z0-9]{4,10}$/.test(ref)) return res.status(404).json({ error: 'Request not found' });
+  const body = { ...(req.body || {}) };
+  body.email = req.user.email;
+  if (!clean(body.company, 160)) body.company = req.user.client_name;
+  const q = new URLSearchParams({ email: req.user.email, client_id: String(req.user.client_id), client_name: req.user.client_name });
+  let r;
+  try { r = await requestsApi('PUT', `/internal/client/requests/${encodeURIComponent(ref)}?${q}`, body); } catch { return unreachable(res); }
+  res.status(r.status).json(r.data);
+  if (r.status !== 200) return;
+  log(req.user.email, req.user.client_id, `Changed booked labor request ${ref}`);
+  mail.sendToClient({
+    to: req.user.email,
+    subject: `Changes received: ${r.data.event_name} (${ref})`,
+    text: mail.changeText(req.user.name, ref, r.data.event_name, r.data.changes || []),
+  }).catch((e) => console.error(`Change confirmation for ${ref} failed:`, e.message));
+});
+
 const docFields = 'id, title, category, filename, mime, size, created_at';
 app.get('/api/documents', auth.requireClient, (req, res) => {
   res.json(db.prepare(`SELECT ${docFields} FROM documents WHERE client_id = ? ORDER BY created_at DESC, id DESC`).all(req.user.client_id));
