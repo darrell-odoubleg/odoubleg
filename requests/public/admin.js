@@ -42,6 +42,7 @@
       type: 'button', 'aria-current': String(r.id === current), onclick: () => open(r.id),
     },
       el('span', { class: 'req-title' }, el('span', {}, r.event_name), el('span', { class: `badge ${r.status}` }, r.status)),
+      r.pending_changes ? el('span', { class: 'req-sub' }, el('span', { class: 'tag tag-change' }, `${r.pending_changes} client ${r.pending_changes === 1 ? 'change' : 'changes'} to review`)) : null,
       el('span', { class: 'req-sub' }, `${r.name}${r.company ? `, ${r.company}` : ''}`, r.source === 'portal' ? el('span', { class: 'tag' }, 'Client portal') : null),
       el('span', { class: 'req-sub' }, `${span(r.start_date, r.end_date)} · ${r.city_state} · ${r.people} ${r.people === 1 ? 'person' : 'people'}`)))));
   }
@@ -72,7 +73,8 @@
 
     const d = $('detail');
     d.hidden = false;
-    d.replaceChildren(
+    const put = (...kids) => d.replaceChildren(...kids.flat().filter((k) => k != null));
+    put(
       el('div', { class: 'head-row' },
         el('div', {}, el('h2', {}, r.event_name), el('p', { class: 'muted' }, `${r.ref} · received ${when(r.created_at)}${r.source === 'portal' ? ` · from the client portal (${r.portal_client_name ? `${r.portal_client_name}, ` : ''}${r.portal_email})` : ''}`))),
       el('h3', {}, 'Event'),
@@ -91,6 +93,7 @@
       el('dl', {},
         row('Name', r.name), row('Company', r.company), row('Email', el('a', { href: mail }, r.email)),
         row('Phone', el('a', { href: `tel:${r.phone.replace(/[^\d+]/g, '')}` }, r.phone))),
+      changesSection(r),
       lassoSection(r),
       el('h3', {}, 'Your notes'),
       el('div', { class: 'field' }, el('label', { htmlFor: 'd-status' }, 'Status'), status),
@@ -270,6 +273,160 @@
         err.hidden = false;
         go.disabled = false;
         go.textContent = 'Create event in Lasso';
+      }
+    });
+    return form;
+  }
+
+  // Client changes to booked requests (2026-12-12) ----------------------------------
+  function changesSection(r) {
+    if (!r.changes || !r.changes.length) return null;
+    const pending = r.changes.filter((c) => c.status === 'pending');
+    const box = el('div', { class: 'changes' }, el('h3', {}, pending.length ? `Client changes to review (${pending.length})` : 'Client changes'));
+    const item = (c) => el('div', { class: `change-item ${c.status}` },
+      el('p', { class: 'change-head' }, `${when(c.created_at)} · ${c.by_email}`,
+        c.status === 'pending' ? el('span', { class: 'tag tag-change' }, 'To review')
+          : el('span', { class: 'tag' }, `${c.status === 'applied' ? 'Put into Lasso' : 'Handled'}${c.done_by ? ` by ${c.done_by}` : ''}${c.done_at ? `, ${when(c.done_at)}` : ''}`)),
+      el('ul', {}, c.summary.map((l) => el('li', {}, l))));
+    box.append(...pending.map(item));
+    if (pending.length) {
+      const ids = pending.map((c) => c.id);
+      const msg = el('span', { class: 'muted', role: 'status' });
+      const handled = el('button', { class: 'btn btn-quiet', type: 'button', onclick: async () => {
+        if (!confirm('Mark these changes handled without changing Lasso?')) return;
+        try {
+          await api(`/api/admin/requests/${r.id}/changes/handled`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes: ids }) });
+          await load(); await open(r.id);
+        } catch (e) { msg.textContent = e.message; }
+      } }, 'Mark handled');
+      const row = el('div', { class: 'save-row' });
+      if (r.lasso_event_id) {
+        const go = el('button', { class: 'btn btn-go', type: 'button' }, 'Apply to Lasso');
+        go.addEventListener('click', async () => {
+          go.disabled = true; go.textContent = 'Loading Lasso…';
+          try {
+            const now = await api(`/api/admin/requests/${r.id}/lasso/now`);
+            box.replaceChildren(applyForm(r, now, ids));
+          } catch (e) { go.disabled = false; go.textContent = 'Apply to Lasso'; msg.textContent = e.message; }
+        });
+        row.append(go);
+      } else {
+        box.append(el('p', { class: 'muted' }, 'Not in Lasso yet, so there is nothing to update there. "Create in Lasso" below uses the changed details.'));
+      }
+      row.append(handled, msg);
+      box.append(row);
+    }
+    const old = r.changes.filter((c) => c.status !== 'pending');
+    if (old.length) box.append(el('details', {}, el('summary', {}, `Earlier changes (${old.length})`), old.map(item)));
+    return box;
+  }
+
+  function applyForm(r, now, changeIds) {
+    const ev = now.event;
+    const form = el('form', { class: 'lasso-form', noValidate: true });
+    const name = input({ id: 'a-name', value: r.event_name, maxLength: 200 });
+    const begin = input({ id: 'a-begin', type: 'date', value: r.start_date });
+    const end = input({ id: 'a-end', type: 'date', value: r.end_date });
+    const was = (ctrl, lassoVal, shown) => {
+      if (String(ctrl.value) !== String(lassoVal ?? '')) {
+        ctrl.classList.add('chg');
+        ctrl.title = `In Lasso now: ${shown ?? lassoVal ?? '(blank)'}`;
+      }
+      ctrl.addEventListener('input', () => ctrl.classList.toggle('chg', String(ctrl.value) !== String(lassoVal ?? '')));
+      return ctrl;
+    };
+    was(name, ev.name); was(begin, ev.date_begin); was(end, ev.date_end);
+
+    // Pair each request crew line with a Lasso position: same position name and day,
+    // then anything left on the same day. The rest are new lines or removals.
+    const free = ev.positions.slice();
+    const same = (a, b) => { const k = (x) => norm(x).replace(/s(?=[^a-z]|$)/g, ''); return k(a) === k(b) || norm(a).replace(/s/g, '') === norm(b).replace(/s/g, ''); };
+    const take = (f) => { const i = free.findIndex(f); return i < 0 ? null : free.splice(i, 1)[0]; };
+    const lines = r.crew.map((c) => ({ c, p: take((p) => same(p.position_name, c.position) && p.date === c.work_date) }));
+    for (const l of lines) if (!l.p) l.p = take((p) => p.date === l.c.work_date);
+
+    const keepRows = [];
+    const addRows = [];
+    const removeRows = [];
+    const posSelect = (label, sel, asked) => el('select', { 'aria-label': label },
+      el('option', { value: '' }, asked ? `Choose (asked for: ${asked})` : 'Choose…'),
+      now.positions.map((p) => el('option', { value: p.id, selected: p.id === sel }, p.name)));
+
+    const usedFor = {};
+    for (const { c, p } of lines) if (p) usedFor[norm(c.position)] = p.position;
+    for (const { c, p } of lines) {
+      const st = c.call_time || (p ? p.start : '');
+      const en = c.call_time && c.hours ? addMinutes(c.call_time, c.hours) : (p ? p.end : '');
+      if (p) {
+        const qty = was(input({ type: 'number', min: 1, max: 500, value: c.qty, 'aria-label': `${p.position_name} how many` }), p.quantity);
+        const date = was(input({ type: 'date', value: c.work_date, 'aria-label': `${p.position_name} date` }), p.date);
+        const s1 = was(input({ type: 'time', value: st, 'aria-label': `${p.position_name} start` }), p.start);
+        const e1 = was(input({ type: 'time', value: en, 'aria-label': `${p.position_name} end` }), p.end);
+        const note = was(input({ value: c.details, maxLength: 2048, 'aria-label': `${p.position_name} note` }), p.note);
+        const tr = el('tr', {}, el('td', {}, p.position_name, !same(p.position_name, c.position) ? el('span', { class: 'hint' }, ` (asked: ${c.position})`) : null),
+          el('td', {}, p.crew ? `${p.crew} on it` : '—'), el('td', {}, qty), el('td', {}, date), el('td', {}, s1), el('td', {}, e1), el('td', {}, note));
+        if (p.crew > Number(c.qty)) tr.append(el('td', {}, el('span', { class: 'tag tag-change' }, 'More crew than spots')));
+        tr.get = () => ({ id: p.id, quantity: Number(qty.value), date: date.value, start: s1.value, end: e1.value, note: note.value });
+        keepRows.push(tr);
+      } else {
+        const match = usedFor[norm(c.position)] || (now.positions.find((x) => same(x.name, c.position)) || {}).id;
+        const pos = posSelect(`New ${c.position} Lasso position`, match, c.position);
+        const qty = input({ type: 'number', min: 1, max: 500, value: c.qty, 'aria-label': `New ${c.position} how many` });
+        const date = input({ type: 'date', value: c.work_date, 'aria-label': `New ${c.position} date` });
+        const s1 = input({ type: 'time', value: st, 'aria-label': `New ${c.position} start` });
+        const e1 = input({ type: 'time', value: en, 'aria-label': `New ${c.position} end` });
+        const note = input({ value: c.details, maxLength: 2048, 'aria-label': `New ${c.position} note` });
+        const rm = el('button', { class: 'x', type: 'button', 'aria-label': `Don't add ${c.position}` }, '×');
+        const tr = el('tr', { class: 'row-add' }, el('td', {}, pos, el('span', { class: 'tag' }, 'New')), el('td', {}, '—'), el('td', {}, qty), el('td', {}, date), el('td', {}, s1), el('td', {}, e1), el('td', {}, note), el('td', {}, rm));
+        rm.addEventListener('click', () => { tr.remove(); addRows.splice(addRows.indexOf(tr), 1); });
+        tr.get = () => ({ position: Number(pos.value), quantity: Number(qty.value), date: date.value, start: s1.value, end: e1.value, note: note.value });
+        addRows.push(tr);
+      }
+    }
+    for (const p of free) {
+      const box = el('input', { type: 'checkbox', checked: true, 'aria-label': `Remove ${p.position_name} on ${p.date}` });
+      const tr = el('tr', { class: 'row-remove' }, el('td', {}, el('label', { class: 'rm-label' }, box, ' Remove'), el('div', {}, p.position_name)),
+        el('td', {}, p.crew ? el('strong', {}, `${p.crew} on it`) : '—'),
+        el('td', {}, String(p.quantity)), el('td', {}, p.date ? day(p.date) : ''), el('td', {}, time(p.start)), el('td', {}, time(p.end)), el('td', {}, p.note));
+      tr.get = () => (box.checked ? p.id : null);
+      tr.crew = () => (box.checked ? p.crew : 0);
+      removeRows.push(tr);
+    }
+
+    const err = el('p', { class: 'form-error', role: 'alert', hidden: true });
+    const go = el('button', { class: 'btn btn-go', type: 'submit' }, 'Update Lasso');
+    const cancel = el('button', { class: 'btn btn-quiet', type: 'button', onclick: () => open(r.id) }, 'Cancel');
+    form.append(...[
+      el('h3', {}, `Apply to Lasso (${ev.code || `event ${ev.id}`})`),
+      el('p', { class: 'muted' }, 'Filled in from the changed request. Highlighted boxes differ from Lasso now (hover to see the Lasso value). Nothing changes in Lasso until you click Update Lasso.'),
+      ev.archived ? el('p', { class: 'err' }, 'This event is archived in Lasso.') : null,
+      field('Event name', name),
+      el('div', { class: 'row' }, field('First day', begin), field('Last day', end)),
+      el('div', { class: 'table-scroll' }, el('table', { class: 'pick lasso-lines apply-lines' },
+        el('thead', {}, el('tr', {}, ['Lasso position', 'Crew', 'Qty', 'Date', 'Start', 'End', 'Note', ''].map((h) => el('th', {}, h)))),
+        el('tbody', {}, keepRows, addRows, removeRows))),
+      removeRows.length ? el('p', { class: 'hint' }, 'Red lines are no longer in the request and will be removed from Lasso. Untick Remove to keep one.') : null,
+      err,
+      el('div', { class: 'edit-actions' }, go, cancel)].filter((k) => k != null));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      const crewOff = removeRows.reduce((n, tr) => n + tr.crew(), 0);
+      if (crewOff && !confirm(`${crewOff} scheduled crew ${crewOff === 1 ? 'is' : 'are'} on positions you are removing. Remove them anyway?`)) return;
+      const body = {
+        name: name.value, date_begin: begin.value, date_end: end.value,
+        keep: keepRows.map((tr) => tr.get()), add: addRows.map((tr) => tr.get()),
+        remove: removeRows.map((tr) => tr.get()).filter(Boolean), changes: changeIds,
+      };
+      go.disabled = true; go.textContent = 'Updating Lasso…';
+      try {
+        const out = await api(`/api/admin/requests/${r.id}/lasso/apply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        await load(); await open(r.id);
+        if (out.warnings && out.warnings.length) alert(`Lasso was updated, but:\n\n${out.warnings.join('\n')}`);
+      } catch (ex) {
+        err.textContent = ex.message; err.hidden = false;
+        go.disabled = false; go.textContent = 'Update Lasso';
       }
     });
     return form;

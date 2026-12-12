@@ -60,4 +60,22 @@ for (const [col, type] of [['lasso_event_id', 'INTEGER'], ['lasso_code', 'TEXT']
   if (!columns.includes(col)) db.exec(`ALTER TABLE requests ADD COLUMN ${col} ${type}`);
 }
 
+// Added 2026-12-12: changes clients make to booked requests from the client portal.
+// status: pending (needs staff) / applied (put into Lasso) / handled (dealt with by hand).
+db.exec(`
+CREATE TABLE IF NOT EXISTS request_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+  by_email TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  before_json TEXT NOT NULL,
+  after_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  done_at TEXT,
+  done_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_changes_request ON request_changes(request_id);
+`);
+
 module.exports = db;

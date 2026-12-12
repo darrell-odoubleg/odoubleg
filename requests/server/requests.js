@@ -99,7 +99,8 @@ const saveRequest = db.transaction((value, crew, portal) => {
 
 function listRequests() {
   return db.prepare(`SELECT r.id, r.ref, r.status, r.name, r.company, r.event_name, r.city_state,
-      r.start_date, r.end_date, r.created_at, r.source, COALESCE(SUM(c.qty), 0) AS people
+      r.start_date, r.end_date, r.created_at, r.source, COALESCE(SUM(c.qty), 0) AS people,
+      (SELECT COUNT(*) FROM request_changes x WHERE x.request_id = r.id AND x.status = 'pending') AS pending_changes
     FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
     GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC`).all();
 }
@@ -121,19 +122,117 @@ function updateRequest(id, { status, internal_notes }) {
 // this client account sent, newest first, with its crew lines, and the contact details
 // this login used last time (to fill the form in again).
 function portalList(email, clientId) {
-  const requests = db.prepare(`SELECT r.id, r.ref, r.status, r.event_name, r.venue, r.city_state, r.start_date, r.end_date,
+  const requests = db.prepare(`SELECT r.id, r.ref, r.status, r.event_name, r.venue, r.address, r.city_state, r.start_date, r.end_date,
+      r.onsite_contact, r.notes, r.company, r.phone,
       r.created_at, r.updated_at, r.name, r.portal_email, COALESCE(SUM(c.qty), 0) AS people
     FROM requests r LEFT JOIN request_crew c ON c.request_id = r.id
     WHERE r.source = 'portal' AND r.portal_client_id = ?
     GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC LIMIT 200`).all(clientId);
   const crew = db.prepare(`SELECT position, qty, work_date, call_time, hours, details FROM request_crew
     WHERE request_id = ? ORDER BY work_date, call_time, id`);
-  for (const r of requests) { r.crew = crew.all(r.id); delete r.id; }
+  for (const r of requests) {
+    r.crew = crew.all(r.id);
+    r.editable = r.status === 'Booked';
+    r.changes = changesFor(r.id).slice(0, 5).map((c) => ({ created_at: c.created_at, status: c.status, summary: c.summary }));
+    delete r.id;
+  }
   const last = db.prepare(`SELECT name, company, phone, onsite_contact FROM requests
     WHERE portal_email = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1`).get(email) || null;
   return { requests, last };
 }
 
+// Client changes to booked requests ------------------------------------------------
+const FIELD_LABELS = {
+  event_name: 'Event name', venue: 'Venue', address: 'Street address', city_state: 'City and state',
+  start_date: 'First day', end_date: 'Last day', onsite_contact: 'On-site contact', notes: 'Notes',
+  name: 'Contact name', company: 'Company', phone: 'Phone',
+};
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function niceDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || '';
+  const [y, m, d] = s.split('-').map(Number);
+  return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${MONTHS[m - 1]} ${d}, ${y}`;
+}
+function niceTime(t) {
+  if (!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+const lineText = (c) => `${niceDate(c.work_date)}: ${c.qty} × ${c.position}${c.call_time ? `, call ${niceTime(c.call_time)}` : ''}${c.hours ? `, ${c.hours} hrs` : ''}${c.details ? ` (${c.details})` : ''}`;
+
+// Plain-English list of what changed between two versions of a request.
+function describeChanges(before, after) {
+  const out = [];
+  for (const [k, label] of Object.entries(FIELD_LABELS)) {
+    const a = String(before[k] == null ? '' : before[k]);
+    const b = String(after[k] == null ? '' : after[k]);
+    if (a === b) continue;
+    const show = (v) => (k.endsWith('_date') ? niceDate(v) : v) || '(blank)';
+    out.push(k === 'notes' ? `${label} changed to: ${show(b)}` : `${label}: ${show(a)} → ${show(b)}`);
+  }
+  // Crew: drop identical lines, then pair what's left by day + position and say what differs.
+  const removed = before.crew.slice();
+  const added = after.crew.slice();
+  for (const c of [...removed]) {
+    const i = added.findIndex((x) => lineText(x) === lineText(c));
+    if (i >= 0) { added.splice(i, 1); removed.splice(removed.indexOf(c), 1); }
+  }
+  const pk = (c) => `${c.work_date}|${String(c.position).trim().toLowerCase()}`;
+  for (const c of [...removed]) {
+    const j = added.findIndex((x) => pk(x) === pk(c));
+    if (j < 0) continue;
+    const n = added[j];
+    const bits = [];
+    if (c.qty !== n.qty) bits.push(`${c.qty} → ${n.qty} people`);
+    if ((c.call_time || '') !== (n.call_time || '')) bits.push(`call ${niceTime(c.call_time) || '(none)'} → ${niceTime(n.call_time) || '(none)'}`);
+    if ((c.hours ?? '') !== (n.hours ?? '')) bits.push(`hours ${c.hours ?? '(none)'} → ${n.hours ?? '(none)'}`);
+    if ((c.details || '') !== (n.details || '')) bits.push(`details "${c.details || ''}" → "${n.details || ''}"`);
+    out.push(`Crew changed, ${niceDate(c.work_date)} ${c.position}: ${bits.join('; ')}`);
+    added.splice(j, 1); removed.splice(removed.indexOf(c), 1);
+  }
+  for (const c of removed) out.push(`Crew removed: ${lineText(c)}`);
+  for (const c of added) out.push(`Crew added: ${lineText(c)}`);
+  return out;
+}
+
+class ChangeError extends Error {}
+
+// A client changes their own booked request. Returns { request, before, lines, changeId }.
+const clientChange = db.transaction((ref, clientId, email, value, crew) => {
+  const row = db.prepare("SELECT id, status FROM requests WHERE ref = ? AND source = 'portal' AND portal_client_id = ?").get(ref, clientId);
+  if (!row) throw new ChangeError('Request not found');
+  if (row.status !== 'Booked') throw new ChangeError('Only booked requests can be changed here. Email requests@odoubleg.com for anything else.');
+  const before = getRequest(row.id);
+  const lines = describeChanges(before, { ...value, crew });
+  if (!lines.length) throw new ChangeError('Nothing was changed.');
+  db.prepare(`UPDATE requests SET name = @name, company = @company, phone = @phone, event_name = @event_name, venue = @venue,
+      address = @address, city_state = @city_state, start_date = @start_date, end_date = @end_date,
+      onsite_contact = @onsite_contact, notes = @notes, updated_at = datetime('now') WHERE id = @id`).run({ ...value, id: row.id });
+  db.prepare('DELETE FROM request_crew WHERE request_id = ?').run(row.id);
+  for (const c of crew) insertCrew.run(row.id, c.position, c.qty, c.work_date, c.call_time, c.hours, c.details);
+  const after = getRequest(row.id);
+  const { lastInsertRowid } = db.prepare(`INSERT INTO request_changes (request_id, by_email, summary, before_json, after_json)
+    VALUES (?, ?, ?, ?, ?)`).run(row.id, email, JSON.stringify(lines), JSON.stringify(before), JSON.stringify(after));
+  return { request: after, before, lines, changeId: lastInsertRowid };
+});
+
+function changesFor(requestId) {
+  return db.prepare('SELECT id, by_email, summary, status, done_at, done_by, created_at FROM request_changes WHERE request_id = ? ORDER BY id DESC')
+    .all(requestId).map((c) => ({ ...c, summary: JSON.parse(c.summary) }));
+}
+
+function markChanges(requestId, ids, status, by) {
+  const q = db.prepare(`UPDATE request_changes SET status = ?, done_at = datetime('now'), done_by = ?
+    WHERE id = ? AND request_id = ? AND status = 'pending'`);
+  let n = 0;
+  for (const id of ids) n += q.run(status, by, id, requestId).changes;
+  return n;
+}
+
 const deleteRequest = (id) => db.prepare('DELETE FROM requests WHERE id = ?').run(id).changes;
 
-module.exports = { STATUSES, POSITIONS, validate, saveRequest, portalList, listRequests, getRequest, updateRequest, deleteRequest };
+module.exports = {
+  STATUSES, POSITIONS, validate, saveRequest, portalList, listRequests, getRequest, updateRequest, deleteRequest,
+  clientChange, changesFor, markChanges, describeChanges, ChangeError, lineText,
+};
