@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
-const { db, getSettings, setSetting, DEFAULT_SETTINGS, checkPassword } = require('./db');
+const { db, getSettings, setSetting, DEFAULT_SETTINGS, checkPassword, hashPassword } = require('./db');
 const mist = require('./mist');
 const county = require('./countyFeed');
 
@@ -148,6 +148,23 @@ function requireAdmin(req, res, next) {
   req.user = u;
   next();
 }
+
+// Microsoft 365 sign-in (O Double G tenant, 2026-12-12): any O Double G account may
+// sign in; one without a login here gets one (username = email, unusable password).
+require('./msauth').mount(app, {
+  signIn: (req, p) => {
+    let u = db.prepare('SELECT * FROM users WHERE username = ?').get(p.email);
+    if (!u) {
+      const pw = hashPassword(require('crypto').randomBytes(24).toString('hex'));
+      const id = db.prepare('INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)').run(p.email, p.name, pw).lastInsertRowid;
+      u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
+    return u;
+  },
+  setSession: (req, u) => { req.session.userId = u.id; },
+  after: '/admin',
+  loginPage: '/admin',
+});
 
 app.post('/api/login', (req, res) => {
   const now = Date.now();
