@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Forgot password | O Double G Client Portal</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="masthead"><div class="wrap masthead-in"><a class="brand" href="/">O Double G <span>Client Portal</span></a></div></header>
+<main>
+  <form id="f" class="signin" novalidate>
+    <h1>Forgot password</h1>
+    <p class="sub">Enter the email you sign in with.</p>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+    <p id="err" class="form-error" role="alert" hidden></p>
+    <button id="go" class="btn btn-go" type="submit">Get a new password link</button>
+    <p class="muted"><a href="/login">Back to sign in</a></p>
+  </form>
+  <div id="done" class="signin" hidden>
+    <h1 tabindex="-1">Thanks</h1>
+    <p id="done-text"></p>
+    <p class="muted"><a href="/login">Back to sign in</a></p>
+  </div>
+</main>
+<script src="/common.js"></script>
+<script src="/forgot.js"></script>
+</body>
+</html>

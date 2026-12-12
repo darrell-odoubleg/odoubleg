@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Staff sign in | O Double G Client Portal</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="masthead"><div class="wrap masthead-in"><a class="brand" href="/staff">O Double G <span>Client Portal Staff</span></a></div></header>
+<main>
+  <form id="f" class="signin" novalidate data-staff>
+    <h1>Staff sign in</h1>
+    <p class="sub">Manage client logins and documents</p>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
+    <p id="err" class="form-error" role="alert" hidden></p>
+    <button id="go" class="btn btn-go" type="submit">Sign in</button>
+  </form>
+</main>
+<script src="/common.js"></script>
+<script src="/login.js"></script>
+</body>
+</html>
