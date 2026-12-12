@@ -322,3 +322,5 @@ select.full { width: 100%; }
 .crew-people li::before { content: "•"; color: var(--amber); margin-right: 8px; }
 .crew-people li.open { color: var(--ink-2); font-style: italic; }
 @media (max-width: 640px) { .crew-list { font-size: 17px; } .crew-people { padding-left: 32px; } .crew-head .n { min-width: 26px; } .crew-head .t { font-size: 14px; } }
+#req-form-view, #req-done-view { margin-left: auto; margin-right: auto; }
+#req-done-view { text-align: center; }
