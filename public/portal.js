@@ -43,6 +43,23 @@
       })),
     ]));
   }
+  // "Change this request" (or the call-us note in the last week) for a booked request.
+  function changeControl(r, fromEvents) {
+    if (!r || !r.editable) return null;
+    if (r.change_locked) {
+      return el('div', { class: 'card-actions' },
+        el('p', { class: 'locked-note' }, 'Changes can not be made here within a week of the event. Please call ',
+          el('a', { href: `tel:+1${String(r.change_phone).replace(/\D/g, '')}`, text: r.change_phone }), '.'));
+    }
+    return el('div', { class: 'card-actions' },
+      el('button', { class: 'btn btn-quiet', type: 'button', text: fromEvents ? 'Change request' : 'Change this request', onclick: () => {
+        if (fromEvents) show('requests');
+        startForm(r); reqView('form'); $('event_name').focus();
+      } }),
+      el('p', { class: 'hint', text: 'Changes can be made here until one week before the event.' }));
+  }
+  let requestForEvent = new Map();
+
   function eventCard(e) {
     const v = e.venue;
     const where = v ? [v.name, [v.city, v.region].filter(Boolean).join(', ')].filter(Boolean).join(' · ') : '';
@@ -57,12 +74,16 @@
         ? el('details', { open: e.status !== 'Completed' && e.crew.length <= 12 },
           el('summary', { text: `Crew schedule (up to ${peak} on a day)` }), crewTable(e.crew))
         : el('p', { class: 'meta', text: 'Crew schedule coming soon.' }),
-      el('p', { class: 'meta', text: `Event ${e.code}` }));
+      el('p', { class: 'meta', text: `Event ${e.code}` }),
+      e.status === 'Completed' ? null : changeControl(requestForEvent.get(e.id), true));
   }
   async function loadEvents() {
     const box = $('events');
     try {
-      const out = await api('GET', '/api/events');
+      // Booked requests linked to these Lasso events get a change button on the event.
+      const [out, reqs] = await Promise.all([api('GET', '/api/events'), api('GET', '/api/requests').catch(() => null)]);
+      requestForEvent = new Map(((reqs && reqs.requests) || []).filter((r) => r.lasso_event_id).map((r) => [r.lasso_event_id, r]));
+      if (reqs) last = reqs.last;
       if (!out.linked || !out.events.length) {
         box.replaceChildren(el('div', { class: 'empty' },
           el('p', { text: out.linked ? 'No booked events yet.' : 'Your booked events will show here once O Double G links your account.' }),
@@ -107,12 +128,7 @@
         el('ul', {}, r.changes.map((c) => el('li', {},
           el('p', { class: 'meta', text: `${fmtWhen(c.created_at)} · ${c.status === 'pending' ? 'Being reviewed by O Double G' : 'Done'}` }),
           el('ul', {}, c.summary.map((l) => el('li', { text: l }))))))) : null,
-      r.editable && r.change_locked ? el('div', { class: 'card-actions' },
-        el('p', { class: 'locked-note' }, 'Changes can not be made here within a week of the event. Please call ',
-          el('a', { href: `tel:+1${String(r.change_phone).replace(/\D/g, '')}`, text: r.change_phone }), '.')) : null,
-      r.editable && !r.change_locked ? el('div', { class: 'card-actions' },
-        el('button', { class: 'btn btn-quiet', type: 'button', text: 'Change this request', onclick: () => { startForm(r); reqView('form'); $('event_name').focus(); } }),
-        el('p', { class: 'hint', text: 'Changes can be made here until one week before the event.' })) : null);
+      changeControl(r, false));
   }
   async function loadRequests() {
     const box = $('requests');

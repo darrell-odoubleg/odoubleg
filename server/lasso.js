@@ -88,7 +88,9 @@ async function eventsFor(lassoClientId) {
       };
       for (const p of e.positions || []) {
         if (p.status === 'canceled' || p.status === 'cancelled') continue;
-        const name = p.label || s.positions.get(p.position) || 'Crew';
+        // Labels that are just a labor request number (L-XXXXXX) aren't a position name.
+        const label = p.label && !/^L-[A-Z0-9]{4,10}$/.test(p.label.trim()) ? p.label : '';
+        const name = label || s.positions.get(p.position) || 'Crew';
         const names = (booked.get(p.id) || []).sort((a, b) => a.localeCompare(b));
         const entries = (p.schedule_entries || []).filter((x) => x.type !== 'break');
         if (!entries.length) {
