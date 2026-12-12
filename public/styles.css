@@ -243,3 +243,5 @@ tr.row-remove td { background: #fbecec; }
 .apply-lines td:nth-child(5), .apply-lines td:nth-child(6) { width: 110px; }
 .rm-label { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: #a1261b; }
 tr.row-remove td { color: #6b2a24; }
+
+.lasso-todo { margin: 6px 0 0; padding: 8px 10px; background: #fff7e6; border: 1px solid #e5c07b; border-radius: 6px; font-size: 15px; }
