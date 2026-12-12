@@ -90,7 +90,9 @@
         el('td', { text: !u.active ? 'Turned off' : u.has_password ? (u.last_login_at ? `Last in ${fmtWhen(u.last_login_at)}` : 'Password set') : 'Hasn\'t set a password' }),
         el('td', {},
           u.active ? el('button', { type: 'button', class: 'small-btn', text: u.has_password ? 'Reset link' : 'New link', onclick: async () => {
-            try { linkSlot.replaceChildren(linkBox(await api('POST', `/api/staff/users/${u.id}/link`, { send_email: me.client_mail }), u.name)); } catch (e) { alert(e.message); }
+            // OK emails the link; Cancel only shows it here to copy.
+            const send = me.client_mail && confirm(`Email ${u.name} (${u.email}) a link to ${u.has_password ? 'choose a new' : 'choose their'} password?\n\nOK = email it to them now\nCancel = just make the link so you can copy it`);
+            try { linkSlot.replaceChildren(linkBox(await api('POST', `/api/staff/users/${u.id}/link`, { send_email: send }), u.name)); } catch (e) { alert(e.message); }
           } }) : null,
           el('button', { type: 'button', class: 'small-btn', text: u.active ? 'Turn off' : 'Turn on', onclick: async () => {
             if (u.active && !confirm(`Turn off ${u.email}? They're signed out and can't sign in until you turn it back on.`)) return;
