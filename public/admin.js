@@ -126,6 +126,17 @@
 
   // Lasso -------------------------------------------------------------------
   const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  // Loose name match: ignores case, spaces, punctuation and plural s ("Concession Cashier" = "Concessions-Cashier").
+  const loose = (x) => norm(x).replace(/s/g, '');
+  const same = (a, b) => !!norm(a) && loose(a) === loose(b);
+  // Venue: exact-ish name first, then one name containing the other (same city preferred).
+  function venueFor(venues, name, city) {
+    if (!loose(name)) return null;
+    const exact = venues.find((v) => same(v.name, name));
+    if (exact) return exact;
+    const near = venues.filter((v) => loose(v.name).includes(loose(name)) || loose(name).includes(loose(v.name)));
+    return near.find((v) => city && norm(v.locality) === norm(city)) || (near.length === 1 ? near[0] : null);
+  }
   const addMinutes = (t, hours) => {
     if (!t || !hours) return '';
     const [h, m] = t.split(':').map(Number);
@@ -170,7 +181,8 @@
     const end = input({ id: 'l-end', type: 'date', value: r.end_date });
 
     // Client: match the company, then the contact's name.
-    const clientMatch = opts.clients.find((c) => norm(c.name) === norm(r.company)) || opts.clients.find((c) => r.company && norm(c.name).includes(norm(r.company)));
+    const clientMatch = opts.clients.find((c) => same(c.name, r.company)) || opts.clients.find((c) => r.company && loose(c.name).includes(loose(r.company)))
+      || opts.clients.find((c) => same(c.name, r.portal_client_name));
     const client = el('select', { id: 'l-client' },
       el('option', { value: '' }, 'Choose a client…'),
       el('option', { value: 'new' }, '+ New client'),
@@ -180,7 +192,7 @@
     const clientNew = field('New client name', clientName);
 
     // Venue: match by name.
-    const venueMatch = r.venue && opts.venues.find((v) => norm(v.name) === norm(r.venue));
+    const venueMatch = venueFor(opts.venues, r.venue, city);
     const venue = el('select', { id: 'l-venue' },
       el('option', { value: '' }, 'Choose a venue…'),
       el('option', { value: 'new' }, '+ New venue'),
@@ -217,7 +229,8 @@
     if (venue.value === 'new' && zipGuess) lookup.click();
 
     // Crew lines → Lasso positions.
-    const posFor = (p) => opts.positions.find((x) => norm(x.name) === norm(p));
+    const posFor = (p) => opts.positions.find((x) => same(x.name, p))
+      || (() => { const near = opts.positions.filter((x) => loose(x.name).includes(loose(p)) || loose(p).includes(loose(x.name))); return near.length === 1 ? near[0] : null; })();
     const lineRows = r.crew.map((c, n) => {
       const match = posFor(c.position);
       const pos = el('select', { 'aria-label': `Line ${n + 1} Lasso position` },
@@ -340,7 +353,6 @@
     // Pair each request crew line with a Lasso position: same position name and day,
     // then anything left on the same day. The rest are new lines or removals.
     const free = ev.positions.slice();
-    const same = (a, b) => { const k = (x) => norm(x).replace(/s(?=[^a-z]|$)/g, ''); return k(a) === k(b) || norm(a).replace(/s/g, '') === norm(b).replace(/s/g, ''); };
     const take = (f) => { const i = free.findIndex(f); return i < 0 ? null : free.splice(i, 1)[0]; };
     const lines = r.crew.map((c) => ({ c, p: take((p) => same(p.position_name, c.position) && p.date === c.work_date) }));
     for (const l of lines) if (!l.p) l.p = take((p) => p.date === l.c.work_date);
