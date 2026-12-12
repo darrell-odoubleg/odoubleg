@@ -139,4 +139,21 @@ function resetText(name, link) {
   ].join('\n');
 }
 
-module.exports = { clientMailReady, graphReady, sendToClient, alertStaff, welcomeText, resetText };
+// Sent to the client after they change a booked request (2026-12-12).
+function changeText(name, ref, eventName, changes) {
+  return [
+    `Hi ${name},`,
+    '',
+    `We received your changes to booked labor request ${ref} (${eventName}):`,
+    '',
+    ...changes.map((c) => `  - ${c}`),
+    '',
+    'Our team will review them and update your crew schedule. If a change affects your quote or we can\'t staff it, we\'ll be in touch.',
+    'You can see the request any time at https://client.odoubleg.com',
+    '',
+    'Questions? Reply to this email or call us.',
+    'O Double G Live Productions',
+  ].join('\n');
+}
+
+module.exports = { clientMailReady, graphReady, sendToClient, alertStaff, welcomeText, resetText, changeText };

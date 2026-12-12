@@ -101,7 +101,14 @@
         el('span', { class: `badge ${r.status}`, text: r.status })),
       el('p', { class: 'meta', text: `${STATUS_TEXT[r.status] || ''} ${r.ref} · sent ${fmtWhen(r.created_at)} by ${r.name} · ${people} ${people === 1 ? 'person' : 'people'}` }),
       el('details', {}, el('summary', { text: 'Crew requested' }),
-        crewTable(r.crew.map((c) => ({ date: c.work_date, qty: c.qty, position: c.position + (c.details ? ` (${c.details})` : ''), start: c.call_time, end: '' })))));
+        crewTable(r.crew.map((c) => ({ date: c.work_date, qty: c.qty, position: c.position + (c.details ? ` (${c.details})` : ''), start: c.call_time, end: '' })))),
+      (r.changes || []).length ? el('details', { class: 'changes-sent' },
+        el('summary', { text: `Your changes (${r.changes.length}${r.changes.some((c) => c.status === 'pending') ? ', being reviewed' : ''})` }),
+        el('ul', {}, r.changes.map((c) => el('li', {},
+          el('p', { class: 'meta', text: `${fmtWhen(c.created_at)} · ${c.status === 'pending' ? 'Being reviewed by O Double G' : 'Done'}` }),
+          el('ul', {}, c.summary.map((l) => el('li', { text: l }))))))) : null,
+      r.editable ? el('div', { class: 'card-actions' },
+        el('button', { class: 'btn btn-quiet', type: 'button', text: 'Change this request', onclick: () => { startForm(r); reqView('form'); $('event_name').focus(); } })) : null);
   }
   async function loadRequests() {
     const box = $('requests');
@@ -124,6 +131,7 @@
     window.scrollTo(0, 0);
   }
   $('new-req').addEventListener('click', () => { startForm(); reqView('form'); $('event_name').focus(); });
+  let editing = null; // the booked request being changed, or null for a new one
   $('back-list').addEventListener('click', () => reqView('list'));
   $('done-back').addEventListener('click', () => { reqView('list'); loadRequests(); });
 
@@ -132,15 +140,37 @@
   const crewList = $('crew');
   let seq = 0;
   let positionsLoaded = false;
-  function startForm() {
+  function startForm(r) {
+    editing = r || null;
     $('form').reset();
     crewList.replaceChildren();
-    addLine();
     $('email').value = me.email;
-    $('name').value = (last && last.name) || me.name;
-    $('company').value = (last && last.company) || me.client;
-    $('phone').value = (last && last.phone) || me.phone || '';
-    $('onsite_contact').value = (last && last.onsite_contact) || '';
+    if (r) {
+      FIELDS.forEach((f) => { $(f).value = r[f] == null ? '' : r[f]; });
+      for (const c of r.crew) {
+        const li = addLine();
+        li.querySelector('.pos').value = c.position;
+        li.querySelector('.qty').value = c.qty;
+        li.querySelector('.date').value = c.work_date;
+        li.querySelector('.time').value = c.call_time || '';
+        li.querySelector('.hrs').value = c.hours == null ? '' : c.hours;
+        li.querySelector('.det').value = c.details || '';
+      }
+      if (!r.crew.length) addLine();
+      refresh();
+    } else {
+      addLine();
+      $('name').value = (last && last.name) || me.name;
+      $('company').value = (last && last.company) || me.client;
+      $('phone').value = (last && last.phone) || me.phone || '';
+      $('onsite_contact').value = (last && last.onsite_contact) || '';
+    }
+    $('form-title').textContent = r ? `Change booked request ${r.ref}` : 'Request labor';
+    $('form-intro').textContent = r
+      ? 'Change anything below and send. We\'ll get an email with exactly what changed, review it and update your crew schedule. You\'ll get an email confirming we received it.'
+      : 'Tell us about your event and the crew you need. We\'ll confirm availability and send a quote. Nothing is booked until we confirm.';
+    $('send').textContent = r ? 'Send changes' : 'Send request';
+    $('form-foot').textContent = r ? 'Changes to crew numbers or times may change your quote.' : 'This is a request, not a booking. We\'ll confirm availability and price.';
     showErrors({});
     $('form-error').hidden = true;
     if (!positionsLoaded) {
@@ -217,10 +247,18 @@
     })).filter((c) => c.position.trim() || c.details.trim() || c.call_time || c.hours);
     $('send').disabled = true;
     $('send').textContent = 'Sending…';
+    const was = editing;
     try {
-      const out = await api('POST', '/api/requests', body);
+      const out = was ? await api('PUT', `/api/requests/${encodeURIComponent(was.ref)}`, body) : await api('POST', '/api/requests', body);
       showErrors({});
       $('done-ref').textContent = out.ref;
+      $('done-title').textContent = was ? 'Changes sent' : 'Request sent';
+      $('done-text').textContent = was
+        ? 'O Double G has your changes and will update your crew schedule. We emailed you a copy of what changed.'
+        : 'We have your request and will be in touch about availability and price. You can follow it on the Labor requests tab.';
+      $('done-changes').replaceChildren(...(was ? (out.changes || []).map((c) => el('li', { text: c })) : []));
+      $('done-changes').hidden = !was;
+      editing = null;
       reqView('done');
       document.querySelector('#req-done-view h2').focus();
       loaded.requests = false;
@@ -229,7 +267,7 @@
       showError($('form-error'), err.message);
     } finally {
       $('send').disabled = false;
-      $('send').textContent = 'Send request';
+      $('send').textContent = editing ? 'Send changes' : 'Send request';
     }
   });
 
