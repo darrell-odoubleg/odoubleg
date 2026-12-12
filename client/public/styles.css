@@ -257,10 +257,10 @@ select { font: inherit; min-height: 44px; padding: 6px 10px; border: 1px solid #
 .badge.Declined { background: #f1d0d0; }
 .badge.Completed, .badge.Closed { background: #e5e0d3; }
 .crew-days { margin-top: 8px; }
-.crew-days h4 { margin: 10px 0 2px; font-size: 15px; }
-.crew-days table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.crew-days td { padding: 4px 8px 4px 0; border-top: 1px solid var(--rule); vertical-align: top; }
-.crew-days td.n { width: 44px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.crew-days h4 { margin: 12px 0 3px; font-size: 18px; }
+.crew-days table { width: 100%; border-collapse: collapse; font-size: 18px; }
+.crew-days td { padding: 7px 12px 7px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+.crew-days td.n { width: 52px; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .crew-days td.t { white-space: nowrap; color: var(--ink-2); text-align: right; }
 .empty { background: var(--card); border: 1px dashed #b9b4a7; padding: 18px; color: var(--ink-2); }
 .empty p { margin: 0 0 6px; }
@@ -315,4 +315,15 @@ select.full { width: 100%; }
   .masthead .brand span { display: block; margin: 3px 0 0; }
   .who { font-size: 13px; max-width: 45%; }
 }
-.crew-days .crew-names { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.3; }
+.crew-days td.p { font-weight: 600; white-space: nowrap; }
+.crew-days td.crew-names { color: var(--ink-2); width: 100%; }
+@media (max-width: 640px) {
+  .crew-days table, .crew-days tbody { display: block; font-size: 17px; }
+  .crew-days tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; border-top: 1px solid var(--rule); padding: 7px 0; }
+  .crew-days td { border: 0; padding: 0; width: auto !important; }
+  .crew-days td.n { grid-column: 1; grid-row: 1; }
+  .crew-days td.p { grid-column: 2; grid-row: 1; white-space: normal; }
+  .crew-days td.t { grid-column: 3; grid-row: 1; font-size: 15px; }
+  .crew-days td.crew-names { grid-column: 2 / 4; grid-row: 2; }
+  .crew-days td.crew-names:empty { display: none; }
+}
