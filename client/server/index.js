@@ -179,6 +179,22 @@ app.get('/api/documents/:id/download', auth.requireClient, (req, res) => {
 });
 
 // Staff ---------------------------------------------------------------------------
+// Microsoft 365 sign-in for staff (O Double G tenant, 2026-12-12): any O Double G
+// account may sign in; one without a staff login gets one (unusable random password).
+require('./msauth').mount(app, {
+  signIn: (req, p) => {
+    let s = db.prepare('SELECT * FROM staff WHERE email = ?').get(p.email);
+    if (!s) {
+      const id = db.prepare('INSERT INTO staff (email, name, password_hash) VALUES (?, ?, ?)')
+        .run(p.email, p.name, auth.hashPassword(crypto.randomBytes(24).toString('hex'))).lastInsertRowid;
+      s = db.prepare('SELECT * FROM staff WHERE id = ?').get(id);
+    }
+    return s;
+  },
+  setSession: (req, s) => { req.session.staffId = s.id; },
+  after: '/staff',
+  loginPage: '/staff/login',
+});
 app.post('/api/staff/login', auth.loginHandler('staff'));
 app.post('/api/staff/logout', auth.logout);
 const staffOnly = auth.requireStaff;

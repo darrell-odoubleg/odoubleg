@@ -11,16 +11,20 @@
 <body>
 <header class="masthead"><div class="wrap masthead-in"><a class="brand" href="/staff">O Double G <span>Client Portal Staff</span></a></div></header>
 <main>
-  <form id="f" class="signin" novalidate data-staff>
-    <h1>Staff sign in</h1>
-    <p class="sub">Manage client logins and documents</p>
+  <div class="signin">
+  <h1>Staff sign in</h1>
+  <p class="sub">Manage client logins and documents</p>
+  <div id="ms-signin" data-form="f"></div>
+  <form id="f" novalidate data-staff>
     <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required></div>
     <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div>
     <p id="err" class="form-error" role="alert" hidden></p>
     <button id="go" class="btn btn-go" type="submit">Sign in</button>
   </form>
+  </div>
 </main>
 <script src="/common.js"></script>
+<script src="/msauth-button.js"></script>
 <script src="/login.js"></script>
 </body>
 </html>
