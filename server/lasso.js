@@ -1,6 +1,7 @@
 // Read-only Lasso (odoubleg.lasso.io) lookups for the "Booked events" tab: the events
-// of the Lasso client a portal account is linked to. Rates, crew names, notes and
-// descriptions are never passed on to clients. Same API key as the Equifax and
+// of the Lasso client a portal account is linked to. Crew are shown by first and last
+// name only (approved roster spots, since 2026-12-12); rates, crew contact details,
+// notes and descriptions are never passed on to clients. Same API key as the Equifax and
 // labor-requests apps (LASSO_API_KEY in .env).
 const BASE = (process.env.LASSO_BASE_URL || 'https://odoubleg.lasso.io/api/v1').replace(/\/$/, '');
 
@@ -36,13 +37,14 @@ async function snapshot() {
   if (cache && Date.now() - cache.at < TTL) return cache;
   if (!loading) {
     loading = (async () => {
-      const [events, venues, positions, clients] = await Promise.all([all('/events'), all('/venues'), all('/positions'), all('/clients')]);
+      const [events, venues, positions, clients, crew] = await Promise.all([all('/events'), all('/venues'), all('/positions'), all('/clients'), all('/crew')]);
       cache = {
         at: Date.now(),
         events,
         venues: new Map(venues.map((v) => [v.id, v])),
         positions: new Map(positions.map((p) => [p.id, p.name])),
         clients: clients.map((c) => ({ id: c.id, name: c.name, status: c.status })),
+        crew: new Map(crew.map((c) => [c.id, [c.first_name, c.last_name].filter(Boolean).join(' ').trim()])),
       };
       return cache;
     })().finally(() => { loading = null; });
@@ -66,28 +68,46 @@ async function eventsFor(lassoClientId) {
     .filter((e) => e.client === lassoClientId && STATUS_LABEL[e.status] && !e.date_archived)
     .map((e) => {
       const v = s.venues.get(e.venue);
+      // Approved crew per event position (Lasso rosters aren't tied to a day, so a
+      // person shows on every shift of the position they're booked on).
+      const booked = new Map();
+      for (const r of e.roster_positions || []) {
+        if (r.status !== 'approved') continue;
+        const name = s.crew.get(r.crew);
+        if (!name) continue;
+        if (!booked.has(r.event_position)) booked.set(r.event_position, []);
+        booked.get(r.event_position).push(name);
+      }
       // One line per day + position + shift time, counting the people on it.
       const lines = new Map();
+      const add = (key, base, n, names) => {
+        const l = lines.get(key) || { ...base, qty: 0, names: [] };
+        l.qty += n;
+        for (const x of names) if (!l.names.includes(x)) l.names.push(x);
+        lines.set(key, l);
+      };
       for (const p of e.positions || []) {
         if (p.status === 'canceled' || p.status === 'cancelled') continue;
         const name = p.label || s.positions.get(p.position) || 'Crew';
+        const names = (booked.get(p.id) || []).sort((a, b) => a.localeCompare(b));
         const entries = (p.schedule_entries || []).filter((x) => x.type !== 'break');
         if (!entries.length) {
-          const key = `${p.schedule_begin || e.date_begin}|${name}||`;
-          const l = lines.get(key) || { date: p.schedule_begin || e.date_begin, position: name, start: '', end: '', qty: 0 };
-          l.qty += p.quantity || 1;
-          lines.set(key, l);
+          const date = p.schedule_begin || e.date_begin;
+          add(`${date}|${name}||`, { date, position: name, start: '', end: '' }, p.quantity || 1, names);
           continue;
         }
+        // A schedule entry is one shift of the position (not one per person); the
+        // position's quantity is how many people work each shift.
+        const shifts = new Map();
         for (const x of entries) {
           const start = (x.start_time || '').slice(0, 5);
           const end = p.hide_end_time ? '' : (x.end_time || '').slice(0, 5);
           const key = `${x.date}|${name}|${start}|${end}`;
-          const l = lines.get(key) || { date: x.date, position: name, start, end, qty: 0 };
-          l.qty += 1;
-          lines.set(key, l);
+          if (!shifts.has(key)) shifts.set(key, { base: { date: x.date, position: name, start, end }, n: p.quantity || 1 });
         }
+        for (const [key, sh] of shifts) add(key, sh.base, sh.n, names);
       }
+      for (const l of lines.values()) l.qty = Math.max(l.qty, l.names.length);
       const crew = [...lines.values()].sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.start.localeCompare(b.start) || a.position.localeCompare(b.position));
       const end = e.date_end || e.date_begin || '';
       return {
