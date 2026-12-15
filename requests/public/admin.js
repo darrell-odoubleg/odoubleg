@@ -177,7 +177,7 @@
       box.append(el('h3', {}, 'Lasso'),
         el('p', { class: 'lasso-done' }, `In Lasso as ${r.lasso_code || `event ${r.lasso_event_id}`}`),
         el('p', { class: 'muted' }, `Created ${when(r.lasso_created_at)}${r.lasso_created_by ? ` by ${r.lasso_created_by}` : ''}. It was made unpublished with positions pending: publish it and invite crew in Lasso.`),
-        el('p', { class: 'lasso-todo' }, 'To do in Lasso (the API can\'t set these): Event image/logo → Client; venue contact; project manager and account manager → Darrell & Amanda.'));
+        el('p', { class: 'lasso-todo' }, `To do in Lasso (the API can't set these): Event image/logo → Client; venue contact${String(r.lasso_created_at || '') < '2026-12-15' ? '; project manager and account manager → Darrell & Amanda' : ''}.`));
       return box;
     }
     if (r.status !== 'Booked' || !r.lasso_ready) return null;
@@ -285,6 +285,21 @@
     });
     const tbody = el('tbody', {}, lineRows);
 
+    // Project / account managers (2026-12-15): ticked by default from .env, saved to Lasso as event roles.
+    const mg = opts.managers || { people: [], pm: [], am: [] };
+    const ticks = (key, label) => {
+      const boxes = mg.people.map((p) => {
+        const cb = input({ type: 'checkbox', value: p.id, checked: mg[key].includes(p.id) });
+        return el('label', { class: 'mgr-pick' }, cb, ` ${p.name}`);
+      });
+      const wrap = el('fieldset', { class: 'field mgr' }, el('legend', {}, label),
+        mg.people.length ? boxes : el('p', { class: 'muted' }, 'Could not load people from Lasso; set this in Lasso.'));
+      wrap.get = () => boxes.map((b) => b.firstChild).filter((c) => c.checked).map((c) => Number(c.value));
+      return wrap;
+    };
+    const pmPick = ticks('pm', 'Project manager');
+    const amPick = ticks('am', 'Account manager');
+
     const err = el('p', { class: 'form-error', role: 'alert', hidden: true });
     const go = el('button', { class: 'btn btn-go', type: 'submit' }, 'Create event in Lasso');
     const cancel = el('button', { class: 'btn btn-quiet', type: 'button', onclick: () => open(r.id) }, 'Cancel');
@@ -296,6 +311,7 @@
       el('div', { class: 'row' }, field('First day', begin), field('Last day', end)),
       field('Client', client), clientNew,
       field('Venue', venue), venueNew,
+      el('div', { class: 'row' }, pmPick, amPick),
       el('h3', {}, 'Positions'),
       el('div', { class: 'table-scroll' }, el('table', { class: 'pick lasso-lines' },
         el('thead', {}, el('tr', {}, ['Lasso position', 'Qty', 'Date', 'Start', 'End', 'Note', ''].map((h) => el('th', {}, h)))), tbody)),
@@ -310,6 +326,7 @@
         client: client.value, client_name: clientName.value,
         venue: venue.value, new_venue: Object.fromEntries(Object.entries(nv).map(([k, v]) => [k, v.value])),
         lines: [...tbody.children].map((tr) => tr.get()),
+        project_managers: pmPick.get(), account_managers: amPick.get(),
       };
       go.disabled = true;
       go.textContent = 'Creating in Lasso…';
