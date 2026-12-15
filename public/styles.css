@@ -245,3 +245,9 @@ tr.row-remove td { background: #fbecec; }
 tr.row-remove td { color: #6b2a24; }
 
 .lasso-todo { margin: 6px 0 0; padding: 8px 10px; background: #fff7e6; border: 1px solid #e5c07b; border-radius: 6px; font-size: 15px; }
+
+/* Create in Lasso: project / account manager ticks */
+fieldset.mgr { border: 0; padding: 0; margin: 15px 0 0; min-width: 0; }
+fieldset.mgr legend { padding: 0; margin-bottom: 4px; border: 0; width: auto; font: inherit; font-weight: 600; text-transform: none; letter-spacing: normal; }
+.mgr-pick { display: flex; align-items: center; gap: 6px; font-weight: normal; margin: 2px 0; }
+.mgr-pick input { width: auto; margin: 0; }

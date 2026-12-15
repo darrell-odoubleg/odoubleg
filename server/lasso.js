@@ -46,7 +46,10 @@ async function options() {
   const usualVenue = {};
   for (const [c, vs] of Object.entries(counts)) usualVenue[c] = Number(Object.entries(vs).sort((a, b) => b[1] - a[1])[0][0]);
   const byName = (a, b) => a.name.localeCompare(b.name);
+  let managers = { people: [], pm: [], am: [] };
+  try { managers = await managerOptions(); } catch (e) { console.error('Lasso managers:', e.message); }
   const data = {
+    managers,
     clients: clients.filter((c) => c.status !== 'inactive').map((c) => ({ id: c.id, name: c.name })).sort(byName),
     venues: venues.filter((v) => v.status !== 'inactive').map((v) => ({
       id: v.id, name: v.name, locality: v.locality, region: v.region, airport: v.airport,
@@ -56,6 +59,30 @@ async function options() {
   };
   cache = { at: Date.now(), data };
   return data;
+}
+
+// Project manager / account manager choices (2026-12-15): the defaults in .env
+// (LASSO_PROJECT_MANAGER_EMAILS / LASSO_ACCOUNT_MANAGER_EMAILS, comma lists, looked up
+// with GET /crew?email=) plus O Double G people who have held either role on an event.
+const emailList = (v) => String(v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+async function crewByEmail(email) {
+  const r = await call('GET', `/crew?email=${encodeURIComponent(email)}&limit=5`);
+  return ((r && r.results) || []).find((c) => String(c.email || '').trim().toLowerCase() === email) || null;
+}
+async function managerOptions() {
+  const pmEmails = emailList(process.env.LASSO_PROJECT_MANAGER_EMAILS);
+  const amEmails = emailList(process.env.LASSO_ACCOUNT_MANAGER_EMAILS);
+  const people = new Map();
+  const add = (c) => { if (c && c.status !== 'inactive') people.set(c.id, { id: c.id, name: `${c.first_name || ''} ${c.last_name || ''}`.trim() || c.email, email: String(c.email || '').toLowerCase() }); };
+  for (const e of new Set([...pmEmails, ...amEmails])) add(await crewByEmail(e));
+  // Only people with an O Double G email from past roles: clients' own staff sometimes hold one.
+  const past = new Set((await all('/event_roles')).filter((x) => x.role === 'project-manager' || x.role === 'account-manager').map((x) => x.crew));
+  for (const id of past) if (!people.has(id)) {
+    const c = await call('GET', `/crew/${id}`);
+    if (/@odoubleg\.com$/i.test(String(c.email || '').trim())) add(c);
+  }
+  const ids = (emails) => [...people.values()].filter((p) => emails.includes(p.email)).map((p) => p.id);
+  return { people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name)), pm: ids(pmEmails), am: ids(amEmails) };
 }
 
 async function airportForZip(zip) {
@@ -106,6 +133,9 @@ function check(b) {
     plan.lines.push(line);
   }
   if (!plan.lines.length) return { error: 'Add at least one position.' };
+  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 10);
+  plan.pm = ids(b.project_managers);
+  plan.am = ids(b.account_managers);
   return { plan };
 }
 
@@ -172,6 +202,15 @@ async function create(plan, request) {
   if (lc) {
     try { await call('POST', '/event_account_user_role_relationships', { event: event.id, account_user_role: lc }); }
     catch (e) { warnings.push(`The labor coordinator could not be set: ${e.message}`); }
+  }
+
+  // Project managers and account managers (2026-12-15): POST /event_roles per person.
+  // group must be sent, even as null. (Labor coordinators use the call above instead.)
+  for (const [role, label, list] of [['project-manager', 'project manager', plan.pm || []], ['account-manager', 'account manager', plan.am || []]]) {
+    for (const crew of list) {
+      try { await call('POST', '/event_roles', { event: event.id, crew, role, group: null }); }
+      catch (e) { warnings.push(`${label === 'account manager' ? 'An' : 'A'} ${label} (Lasso crew ${crew}) could not be set: ${e.message}`); }
+    }
   }
 
   let group;
