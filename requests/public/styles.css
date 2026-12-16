@@ -447,3 +447,25 @@ tr.row-remove td { background: rgba(255, 90, 90, .12); color: #ffb3b3; }
 .pick th, .pick td { border-bottom-color: var(--rule); }
 .badge.New { background: #6f7dff; color: #fff; }
 .pick th { white-space: nowrap; }
+
+/* Website footer (same as odoubleg.com, 2026-12-16). Links go to the website. */
+.site-footer { --line: rgba(255, 255, 255, .09); --muted: #a9aec3; --head: var(--display); --glow: #6f7dff; margin-top: 48px; }
+.site-footer .wrap { max-width: 1200px; padding: 0 24px; }
+.site-footer .ic { width: 1.15em; height: 1.15em; }
+.site-footer img { max-width: 100%; height: auto; display: block; }
+.site-footer p { margin: 0 0 1em; }
+.site-footer { background: #040509; border-top: 1px solid var(--line); padding: 70px 0 0; color: var(--muted); font-size: 15.5px; }
+.foot-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.2fr; gap: 36px; }
+.foot-brand img { width: 120px; margin-bottom: 16px; }
+.foot-col h2 { font: 700 13px/1 var(--head); letter-spacing: .26em; text-transform: uppercase; color: #fff; margin: 8px 0 18px; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.site-footer a { color: var(--muted); text-decoration: none; }
+.site-footer a:hover { color: #fff; }
+.social { display: flex; gap: 12px; }
+.social a { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); }
+.social a:hover { border-color: var(--glow); }
+.copyright { text-align: center; margin: 56px 0 0; padding: 22px 16px; border-top: 1px solid var(--line); font: 600 11.5px/1.6 var(--head); letter-spacing: .2em; text-transform: uppercase; color: #6f748a; }
+
+@media (max-width: 1080px) { .foot-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .foot-grid { grid-template-columns: 1fr; } }
+.foot { display: none; }
