@@ -1,0 +1,17 @@
+{
+  "name": "odoubleg-site",
+  "version": "1.0.0",
+  "description": "odoubleg.com public website (replaces the WordPress site) with an /admin editor for O Double G staff",
+  "main": "server/index.js",
+  "private": true,
+  "scripts": { "start": "node server/index.js" },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "compression": "^1.8.0",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-session": "^1.19.0",
+    "multer": "^2.5.0",
+    "sharp": "^0.33.5"
+  }
+}
