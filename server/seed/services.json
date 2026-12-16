@@ -1,0 +1,248 @@
+[
+ {
+  "name": "Audio Services",
+  "groups": [
+   {
+    "name": "Front of House (FOH)",
+    "items": [
+     "Professional mixing console operation – Real-time audio mixing and effects processing",
+     "System design and optimization – PA system tuning and speaker placement for optimal coverage",
+     "Sound reinforcement equipment – Line arrays, point-source systems, and subwoofer arrays",
+     "Signal processing – EQ, compression, limiting, and dynamic control",
+     "Quality control monitoring – SPL monitoring and frequency response management",
+     "Technical coordination – Artist rider implementation and soundcheck execution",
+     "Multi-track recording – Live recording and virtual soundcheck capabilities",
+     "Safety compliance – SPL monitoring and noise ordinance adherence"
+    ]
+   },
+   {
+    "name": "Monitor Systems",
+    "items": [
+     "Stage monitoring for performers – Custom monitor mixes for each musician",
+     "In-ear monitor systems – Wireless IEM systems with belt packs and earpieces",
+     "Wedge monitor placement and mixing – Floor monitors positioned for optimal coverage",
+     "Wireless monitoring solutions – Freedom of movement for performers",
+     "Custom monitor mixes per performer – Individual mix control for each artist",
+     "Monitor console operation – Dedicated monitor engineer and mixing position",
+     "Feedback elimination – Advanced techniques to prevent stage feedback",
+     "Communication systems – Intercom and talkback for crew coordination"
+    ]
+   },
+   {
+    "name": "Microphone Packages",
+    "items": [
+     "Vocal microphones – Wired and wireless options for lead and backup vocals",
+     "Instrument microphones – Drums, guitar amps, bass, brass, woodwinds, and strings",
+     "Specialty microphones – Choir, orchestra, theatrical, and ambient applications",
+     "Complete stand package – Boom stands, straight stands, desk stands, and low-profile stands",
+     "Wireless systems – Multiple wireless channels with frequency coordination",
+     "Accessories included – Cables, clips, windscreens, pop filters, and shock mounts",
+     "RF coordination – Frequency scanning and coordination for interference-free operation",
+     "Backup equipment – Spare microphones and wireless systems for redundancy"
+    ]
+   },
+   {
+    "name": "Sound Systems",
+    "items": [
+     "Line array systems – Scalable arrays for large venues and outdoor festivals",
+     "Point-source systems – Precision coverage for theaters and smaller venues",
+     "Delay towers – Extended coverage for outdoor events and festivals",
+     "Subwoofer arrays – Cardioid and end-fire configurations for controlled low-frequency",
+     "Distributed systems – Multiple zones for corporate events and conferences",
+     "Powered and passive options – Flexible configurations based on venue requirements",
+     "System processing – Digital signal processors for speaker management",
+     "Coverage mapping – Acoustic modeling and prediction for optimal placement"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Lighting Services",
+  "groups": [
+   {
+    "name": "Intelligent Lighting",
+    "items": [
+     "Moving head fixtures – Spot and wash fixtures with pan/tilt movement",
+     "LED color -mixing fixtures – RGBW and full-spectrum color capabilities",
+     "Automated effects lighting – Gobos, prisms, and animation effects",
+     "Pixel-mapped LED systems – Individual pixel control for dynamic effects",
+     "Strobe and blinder effects – High-intensity strobes and audience blinders",
+     "Beam and hybrid fixtures – Narrow beam effects and multi-function lights",
+     "Wireless DMX options – Cable-free fixture placement and control",
+     "Fixture programming – Custom cue lists and synchronized lighting scenes"
+    ]
+   },
+   {
+    "name": "Conventional Lighting",
+    "items": [
+     "PAR cans and ellipsoidals – Traditional theatrical lighting fixtures",
+     "Fresnel and cyc lights – Soft-edge wash lights and cyclorama illumination",
+     "Follow spots – Manual and automated spotlight operation",
+     "Specialty theatrical fixtures – Lekos, fresnels, and profile spots",
+     "Color gel packages – Full range of theatrical color filters",
+     "Barn doors and accessories – Beam shaping and light control tools",
+     "Dimming systems – Smooth fade control for conventional fixtures",
+     "Safety cables and clamps – Secure mounting for all overhead fixtures"
+    ]
+   },
+   {
+    "name": "Control Systems",
+    "items": [
+     "Professional lighting consoles – Advanced DMX control boards with effects engines",
+     "DMX distribution and management – Splitters, boosters, and signal management",
+     "Wireless DMX options – Eliminate cable runs for remote fixtures",
+     "Timecode synchronization – Sync lighting with audio and video playback",
+     "Pre-programmed cue lists – Show-ready lighting sequences and scenes",
+     "Backup console systems – Redundant control for critical productions",
+     "Remote control capabilities – Tablet and smartphone control options",
+     "Lighting visualization software – Pre-visualization and programming tools"
+    ]
+   },
+   {
+    "name": "Atmospheric Effects",
+    "items": [
+     "Haze and fog machines – Water-based and oil-based atmospheric effects",
+     "Low-lying fog effects – Ground fog for dramatic stage effects",
+     "Pyrotechnics coordination – Licensed pyro integration and safety management",
+     "Confetti and streamer effects – Celebration effects and special moments",
+     "CO2 jets and cryo effects – High-impact atmospheric bursts",
+     "Bubble and snow machines – Specialty atmospheric effects",
+     "DMX-controlled effects – Synchronized atmospheric cues",
+     "Safety protocols – Fire marshal coordination and venue compliance"
+    ]
+   },
+   {
+    "name": "Rigging & Truss",
+    "items": [
+     "Ground-supported truss systems – Self-supporting structures for lighting and audio",
+     "Overhead rigging – Venue-dependent hanging systems (when permitted)",
+     "Truss towers and totems – Vertical lighting positions and effects",
+     "Chain hoists and motors – Electric and manual rigging equipment",
+     "Safety inspections – Pre-show rigging safety checks and certifications",
+     "Load calculations – Engineering analysis for safe weight distribution",
+     "Rigging accessories – Clamps, safety cables, and mounting hardware",
+     "Truss configurations – Custom layouts for specific venue requirements"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Video Services",
+  "groups": [
+   {
+    "name": "IMAG (Image Magnification)",
+    "items": [
+     "Multi-camera video production – 2-4 camera setups with professional operators",
+     "Live camera switching – Real-time video direction and transitions",
+     "Screen projection systems – High-lumen projectors for large venues",
+     "LED video wall rentals – 5mm-10mm pitch modular LED panels",
+     "Picture-in-picture overlay – Multiple video sources displayed simultaneously",
+     "Camera types available – PTZ, handheld, jib/crane, and static cameras",
+     "Video routing and distribution – Signal management and distribution systems",
+     "Confidence monitors – Stage-facing screens for performer reference"
+    ]
+   },
+   {
+    "name": "Video Wall Specifications",
+    "items": [
+     "Standard configuration – 16′ x 9′ LED wall (scalable to custom sizes)",
+     "Pixel pitch options – 5mm (high resolution) to 10mm (budget-friendly)",
+     "Indoor/outdoor brightness – Suitable for various lighting conditions",
+     "Content management – Live camera feeds, playback, graphics, and presentations",
+     "Modular panel design – Flexible configurations and custom shapes",
+     "Rigging and support – Ground-supported or flown mounting options",
+     "Video processing – Scaling, switching, and effects processing",
+     "Backup systems – Redundant processors and power for critical events"
+    ]
+   },
+   {
+    "name": "Projection Systems",
+    "items": [
+     "High-lumen projectors – 10,000+ lumens for large venues and outdoor events",
+     "Rear-projection setups – Translucent screens for clean stage aesthetics",
+     "Front-projection systems – Traditional projection for versatile placement",
+     "Screen rentals – Various sizes from 8′ to 30′ diagonal",
+     "Content playback – Video files, presentations, and live feeds",
+     "Edge blending – Seamless multi-projector displays",
+     "Projection mapping – 3D surface projection for creative effects",
+     "Backup projectors – Redundancy for mission-critical presentations"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Stage & Production Management",
+  "groups": [
+   {
+    "name": "Stage Services",
+    "items": [
+     "Stage setup and breakdown – Complete load-in and load-out coordination",
+     "Deck construction – Custom stage platforms and risers",
+     "Stage leveling – Precision leveling for safe performance surfaces",
+     "Barricade and crowd control – Safety barriers and audience management",
+     "Wing tents – Weather protection for backstage areas and equipment",
+     "Backstage organization – Efficient layout for performers and crew",
+     "Stage skirting – Professional appearance and cable concealment",
+     "ADA compliance – Accessible ramps and accommodations"
+    ]
+   },
+   {
+    "name": "Production Coordination",
+    "items": [
+     "Advance planning – Pre-event site surveys and technical planning",
+     "Load-in/load-out scheduling – Efficient timeline management and crew coordination",
+     "Vendor coordination – Communication with all production vendors and suppliers",
+     "Artist hospitality – Green room setup and artist amenities",
+     "Day-of-show production management – On-site coordination and problem-solving",
+     "Technical rider review – Analysis and implementation of artist requirements",
+     "Stage plot coordination – Input lists, channel assignments, and stage layouts",
+     "Communication systems – Intercom, radios, and crew coordination tools"
+    ]
+   },
+   {
+    "name": "Crew Services",
+    "items": [
+     "Experienced audio engineers – FOH and monitor mixing professionals",
+     "Lighting designers and operators – Creative design and technical operation",
+     "Video technicians – Camera operators and video engineers",
+     "Stage managers – Production coordination and show calling",
+     "General labor and stagehands – Load-in, setup, and breakdown crew",
+     "Riggers and electricians – Professionals for specialized tasks",
+     "Production assistants – Support staff for various production needs",
+     "Crew catering coordination – Meal planning and crew hospitality"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "Power & Infrastructure",
+  "groups": [
+   {
+    "name": "Power Distribution",
+    "items": [
+     "Generator coordination – Sizing, placement, and fuel management",
+     "Power distribution systems – Distro boxes, spider boxes, and cable runs",
+     "Cable management – Organized routing and safety compliance",
+     "Backup power planning – Redundant systems for critical equipment",
+     "Load calculations – Electrical engineering and capacity planning",
+     "Voltage regulation – Power conditioning and surge protection",
+     "Ground fault protection – Safety systems and circuit protection",
+     "Emergency power systems – UPS and backup generator integration"
+    ]
+   },
+   {
+    "name": "Infrastructure Support",
+    "items": [
+     "Tent and structure coordination – Stage covers, wing tents, and weather protection",
+     "Fencing and barricades – Crowd control and security perimeters",
+     "Signage and wayfinding – Directional signs and event branding",
+     "Weather contingency planning – Rain plans and severe weather protocols",
+     "Site logistics – Parking, access routes, and traffic flow",
+     "Vendor load-in coordination – Scheduling and space allocation",
+     "Waste management – Trash, recycling, and site cleanliness",
+     "Emergency access planning – Fire lanes and emergency vehicle routes"
+    ]
+   }
+  ]
+ }
+]

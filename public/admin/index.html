@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Website editor | O Double G</title>
+<link rel="icon" href="/img/icon-32.png">
+<link rel="stylesheet" href="/admin-assets/admin.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="card">
+    <img src="/img/logo-full.png" alt="O Double G Live Productions" width="120">
+    <h1>Website editor</h1>
+    <p class="muted">O Double G staff only.</p>
+    <p class="err" id="login-err" role="alert"></p>
+    <div id="ms-signin" data-form="login-form"></div>
+    <form id="login-form">
+      <label>Email<input id="email" type="email" autocomplete="username" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit" style="width:100%;margin-top:6px">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <img src="/img/logo-mark-sm.png" alt="O Double G" height="40">
+    <nav class="tabs" role="tablist">
+      <button data-tab="pages" class="on">Pages</button>
+      <button data-tab="business">Business info &amp; links</button>
+      <button data-tab="photos">Photos</button>
+      <button data-tab="messages">Messages</button>
+      <button data-tab="activity">Activity</button>
+    </nav>
+    <span class="who" id="who"></span>
+    <a class="btn btn-light" href="/" target="_blank" rel="noopener">View site</a>
+    <button class="btn btn-light" id="logout" type="button">Sign out</button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="picker" class="picker">
+  <div class="picker-head"><h2>Choose a photo</h2>
+    <label class="btn">Upload new…<input type="file" accept="image/*" multiple hidden id="picker-upload"></label>
+    <input type="search" placeholder="Search file names" id="picker-search">
+    <button class="btn btn-light" type="button" id="picker-close">Cancel</button></div>
+  <div class="grid" id="picker-grid"></div>
+</dialog>
+<script src="/admin-assets/msauth-button.js"></script>
+<script src="/admin-assets/admin.js"></script>
+</body>
+</html>
