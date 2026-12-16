@@ -14,6 +14,7 @@ declare -A APPS=(
   [rentals]=/var/www/rentals-odoubleg
   [requests]=/var/www/requests-odoubleg
   [client]=/var/www/client-odoubleg
+  [site]=/var/www/odoubleg-site
 )
 for prefix in "${!APPS[@]}"; do
   src=${APPS[$prefix]}
