@@ -251,3 +251,199 @@ fieldset.mgr { border: 0; padding: 0; margin: 15px 0 0; min-width: 0; }
 fieldset.mgr legend { padding: 0; margin-bottom: 4px; border: 0; width: auto; font: inherit; font-weight: 600; text-transform: none; letter-spacing: normal; }
 .mgr-pick { display: flex; align-items: center; gap: 6px; font-weight: normal; margin: 2px 0; }
 .mgr-pick input { width: auto; margin: 0; }
+
+/* ===========================================================================
+   odoubleg.com look (2026-12-16): the new website's dark stage, royal-blue
+   light, chrome logo, Montserrat headings and Inter text. These rules come
+   last on purpose and override the older amber/cream theme above.
+   =========================================================================== */
+@font-face { font-family: Montserrat; src: url(/fonts/Montserrat.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Inter; src: url(/fonts/Inter.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  --ink: #e9ebf3;
+  --ink-2: #a9aec3;
+  --paper: #0a0b12;
+  --card: #141726;
+  --rule: rgba(255, 255, 255, .1);
+  --case: #05060a;
+  --amber: #6f7dff;
+  --go: #4b58d6;
+  --go-dark: #aeb7ff;
+  --go-tint: rgba(111, 125, 255, .14);
+  --bad: #ff8f8f;
+  --hover: rgba(255, 255, 255, .06);
+  --field: #0b0d16;
+  --field-line: rgba(255, 255, 255, .2);
+  --display: Montserrat, "Segoe UI", Arial, sans-serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 400 16.5px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 900; letter-spacing: .01em; background: linear-gradient(180deg, #fff 0%, #dfe2ea 40%, #9a9fae 55%, #eceef3 75%, #c3c7d2 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 3px; }
+h2, legend { font-weight: 800; }
+a { color: var(--go-dark); }
+a:hover { color: #fff; }
+:focus-visible { outline-color: var(--amber); }
+
+/* Header: a slice of the website's stage (same beams, haze and blue floor) */
+.masthead { position: relative; overflow: hidden; isolation: isolate; background: #05060a; border-bottom: 1px solid rgba(111, 125, 255, .45); box-shadow: 0 1px 24px -6px rgba(90, 105, 255, .55); }
+.masthead > .wrap { position: relative; z-index: 2; }
+.masthead .beam { top: -12px; width: 30vw; }
+.masthead .beam::before { display: none; }
+.masthead .floor { height: 70%; }
+.masthead .floor::after { display: none; }
+.masthead-in { padding-top: 18px; padding-bottom: 18px; }
+.brand { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; text-transform: none; font: inherit; letter-spacing: 0; }
+.brand img { width: 34px; height: auto; filter: drop-shadow(0 0 10px rgba(90, 105, 255, .55)); }
+.brand-txt b { display: block; font: 800 19px/1 var(--display); letter-spacing: .02em; color: #fff; }
+.brand-txt small { display: block; margin-top: 5px; font: 700 10.5px/1 var(--display); letter-spacing: .3em; text-transform: uppercase; color: #c3c9ff; }
+.brand span { color: inherit; margin-left: 0; }
+.who { color: var(--ink-2); }
+.who strong { font-family: var(--display); font-weight: 700; letter-spacing: .02em; }
+.link-btn { color: #c3c9ff; }
+
+/* Buttons: blue pills like the website */
+.btn { border-radius: 999px; font: 700 13.5px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.btn-go { background: linear-gradient(180deg, #5967e6, #3440b0); color: #fff; box-shadow: 0 6px 22px -8px rgba(84, 99, 240, .8), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn-go:hover { background: linear-gradient(180deg, #6674f0, #3b48c2); color: #fff; }
+.btn-quiet { border-color: rgba(255, 255, 255, .35); color: var(--ink); background: rgba(255, 255, 255, .03); }
+.btn-quiet:hover { background: rgba(255, 255, 255, .1); border-color: #fff; color: #fff; }
+.btn-wide { font-size: 15px; padding: 15px; }
+.text-btn { color: var(--go-dark); }
+.btn-add, .small-btn { background: var(--field); border-color: var(--field-line); color: var(--ink); border-radius: 999px; }
+.btn-add:hover, .small-btn:hover { background: var(--go); border-color: var(--go); color: #fff; }
+.small-btn.danger, .btn-del { border-color: rgba(255, 143, 143, .6); color: var(--bad); background: transparent; }
+.small-btn.danger:hover, .btn-del:hover { background: #a4161a; border-color: #a4161a; color: #fff; }
+.stepper { background: var(--field); border-color: var(--field-line); }
+.stepper button:hover:not(:disabled) { background: var(--hover); }
+.x:hover { color: var(--bad); }
+
+/* Fields */
+input:not([type=radio]):not([type=checkbox]):not([type=search]), textarea, select, #search {
+  background: var(--field); border: 1px solid var(--field-line); border-radius: 10px; color: #fff; }
+input:focus, textarea:focus, select:focus, #search:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px rgba(111, 125, 255, .25); }
+::placeholder { color: #6d7287; }
+label, .label { color: #d3d6e3; }
+label b, .label b { color: var(--amber); }
+.radios input, .check input { accent-color: var(--go); }
+legend { border-bottom-color: var(--rule); }
+.form-error { background: rgba(255, 90, 90, .1); border-left-color: #ff6b6b; color: #ffb3b3; border-radius: 0 10px 10px 0; }
+.ok-box { background: rgba(80, 200, 120, .12); border-left-color: #4fc47d; color: #c6f1d5; border-radius: 0 10px 10px 0; }
+
+/* Tabs */
+.tabs { border-bottom: 1px solid var(--rule); margin-top: 30px; gap: 6px; }
+.tab { font: 700 13.5px/1 var(--display); letter-spacing: .16em; padding: 14px 16px; color: var(--ink-2); border-radius: 10px 10px 0 0; position: relative; }
+.tab:hover { color: #fff; background: var(--hover); }
+.tab[aria-selected="true"] { background: transparent; color: #fff; }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; border-radius: 3px; background: #6f7dff; box-shadow: 0 0 12px #6f7dff; }
+.panel-head h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: .02em; }
+.section-label { font: 700 12.5px/1.2 var(--display); letter-spacing: .3em; color: var(--amber); margin-top: 30px; }
+
+/* Cards, boxes and lists */
+.card, .box, .detail, .custom, .sheet, .crew-line, .lasso-form, .empty {
+  background: linear-gradient(180deg, #161a2c, #10121d); border: 1px solid var(--rule); border-radius: 14px; }
+.card { border-left: 3px solid rgba(255, 255, 255, .18); padding: 16px 18px; }
+.card.upcoming { border-left-color: var(--amber); box-shadow: -6px 0 18px -12px #6f7dff; }
+.box, .crew-line, .lasso-form, .custom { border-left: 3px solid var(--amber); }
+.detail, .sheet { border-top: 3px solid var(--amber); }
+.card h3 { font: 800 21px/1.15 var(--display); letter-spacing: .01em; }
+.card summary { color: var(--go-dark); }
+.detail h3 { font: 700 15px var(--display); letter-spacing: .14em; color: #c3c9ff; }
+.empty { border-style: dashed; }
+.docs, .req-list, .client-list { border-top: 1px solid var(--rule); }
+.req-list button, .client-list button { color: var(--ink); }
+.req-list button:hover, .client-list button:hover, .chip:hover { background: var(--hover); }
+.req-list button[aria-current="true"], .client-list button[aria-current="true"] { background: var(--go-tint); box-shadow: inset 3px 0 0 #6f7dff; }
+.chip { border-color: var(--field-line); border-radius: 999px; color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--go); border-color: var(--go); color: #fff; }
+.filters { background: var(--paper); border-bottom-color: var(--rule); }
+.gear.in-cart { background: var(--go-tint); }
+.crew-people li::before { color: #6f7dff; }
+.changes-sent > ul > li { border-top-color: var(--rule); }
+
+/* Status badges */
+.badge { background: rgba(255, 255, 255, .1); color: #e9ebf3; border-radius: 999px; padding: 2px 10px; font: 700 11.5px/1.6 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.badge.New { background: #6f7dff; color: #fff; }
+.badge.Confirmed, .badge.Booked { background: rgba(80, 200, 120, .2); color: #a9efc3; }
+.badge.Quoted { background: rgba(111, 125, 255, .22); color: #c9cfff; }
+.badge.Declined { background: rgba(255, 90, 90, .2); color: #ffb3b3; }
+.badge.Completed, .badge.Closed { background: rgba(255, 255, 255, .08); color: var(--ink-2); }
+.tag { background: var(--go); color: #fff; }
+
+/* Notices */
+.notice, .link-out, .locked-note { background: rgba(111, 125, 255, .1); border: 1px solid rgba(111, 125, 255, .35); border-left: 3px solid #6f7dff; color: var(--ink); border-radius: 10px; }
+
+/* Sign-in pages: a glow of stage light behind the form */
+.signin { position: relative; }
+body:has(.signin) main { background: radial-gradient(50% 45% at 50% 0%, rgba(111, 125, 255, .16), transparent 70%); }
+.signin .sub, .signin p.muted { color: var(--ink-2); }
+.foot { border-top-color: var(--rule); color: #6f748a; font: 600 11.5px/1.6 var(--display); letter-spacing: .2em; text-transform: uppercase; }
+
+.mobile-bar { background: linear-gradient(180deg, #5967e6, #3440b0); }
+@media (max-width: 520px) {
+  .brand-txt b { font-size: 17px; }
+  .brand-txt small { letter-spacing: .22em; }
+  .who { font-size: 13px; }
+}
+
+/* The website stage (copied from odoubleg.com site.css) */
+/* ---------- the stage (beams, haze, floor) ---------- */
+.stage { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.beams { position: absolute; inset: 0; }
+.beam { position: absolute; top: 2%; width: 46vw; max-width: 760px; height: 110%; transform-origin: 50% 0;
+  background: conic-gradient(from 160deg at 50% 0%, transparent 0deg, rgba(210, 220, 255, .14) 8deg, rgba(240, 244, 255, .38) 16deg, rgba(255, 255, 255, .58) 20deg, rgba(240, 244, 255, .38) 24deg, rgba(210, 220, 255, .14) 32deg, transparent 40deg);
+  -webkit-mask: linear-gradient(#000 0%, rgba(0, 0, 0, .75) 45%, transparent 88%); mask: linear-gradient(#000 0%, rgba(0, 0, 0, .75) 45%, transparent 88%);
+  filter: blur(4px); mix-blend-mode: screen; animation: sway 14s ease-in-out infinite alternate; }
+.beam::before { content: ''; position: absolute; left: 50%; top: -14px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 22%, rgba(220, 228, 255, .7) 40%, transparent 70%); box-shadow: 0 0 40px 14px rgba(200, 210, 255, .35); }
+.b1 { left: -14vw; --a: 24deg; animation-duration: 15s; }
+.b2 { left: 3vw; --a: 12deg; animation-duration: 12s; animation-delay: -4s; }
+.b3 { left: 26vw; --a: 4deg; animation-duration: 17s; animation-delay: -7s; opacity: .75; }
+.b4 { right: 22vw; --a: -6deg; animation-duration: 13s; animation-delay: -2s; opacity: .8; }
+.b5 { right: 2vw; --a: -14deg; animation-duration: 16s; animation-delay: -9s; }
+.b6 { right: -16vw; --a: -24deg; animation-duration: 14s; animation-delay: -5s; }
+@keyframes sway { from { transform: rotate(calc(var(--a) - 5deg)); } to { transform: rotate(calc(var(--a) + 5deg)); } }
+.haze { position: absolute; inset: 0; background:
+  radial-gradient(60% 45% at 50% 38%, rgba(150, 165, 255, .10), transparent 70%),
+  radial-gradient(90% 60% at 50% 0%, rgba(255, 255, 255, .06), transparent 70%); }
+.floor { position: absolute; left: -10%; right: -10%; bottom: 0; height: 30%;
+  background:
+    radial-gradient(70% 120% at 50% 100%, rgba(75, 88, 214, .95) 0%, rgba(56, 64, 144, .55) 38%, transparent 72%);
+}
+.floor::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 9px 4px at center, rgba(150, 165, 255, .55) 50%, transparent 55%) 0 0 / 34px 14px;
+  -webkit-mask: radial-gradient(60% 100% at 50% 100%, #000 10%, transparent 70%); mask: radial-gradient(60% 100% at 50% 100%, #000 10%, transparent 70%);
+  transform: perspective(300px) rotateX(48deg); transform-origin: 50% 100%; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .beam { animation: none; transform: rotate(var(--a)); } html { scroll-behavior: auto; } }
+
+/* Stage banner above the sign-in forms */
+.portal-hero { position: relative; overflow: hidden; isolation: isolate; background: #05060a; text-align: center; padding: 44px 16px 56px; }
+.portal-hero .beam { top: 0; width: 40vw; }
+.portal-hero .floor { height: 45%; }
+.portal-hero-in { position: relative; z-index: 2; }
+.portal-hero img { width: 92px; height: auto; margin: 0 auto 12px; display: block; filter: drop-shadow(0 0 22px rgba(90, 105, 255, .6)) drop-shadow(0 6px 14px rgba(0, 0, 0, .8)); }
+.portal-hero p { margin: 0; font: 700 13px/1.4 var(--display); letter-spacing: .34em; text-transform: uppercase; color: #fff; }
+.portal-hero p span { color: #6f7dff; margin: 0 .5em; }
+body:has(.portal-hero) .masthead .stage { display: none; }
+.signin { margin-top: 36px; }
+@media (max-width: 520px) { .portal-hero { padding: 30px 12px 42px; } .portal-hero p { letter-spacing: .2em; font-size: 11.5px; } .masthead .beam { width: 60vw; } }
+
+/* "Sign in with Microsoft" note and password link: readable on the dark background
+   (msauth-button.js sets light-theme colors inline and is shared, so it isn't edited). */
+#ms-signin p:not([role="alert"]), #ms-signin button { color: var(--ink-2) !important; }
+#ms-signin button:hover { color: #fff !important; }
+
+/* Labor inbox: client change highlights in the dark theme */
+.tag-change { background: rgba(245, 166, 35, .2); color: #ffd08a; }
+.changes { border: 1px solid rgba(245, 166, 35, .55); border-radius: 12px; background: rgba(245, 166, 35, .06); }
+.change-item { border-top-color: var(--rule); }
+.change-head { color: var(--ink-2); }
+input.chg, select.chg, .lasso-lines input.chg, .lasso-lines select.chg, .lasso-form input.chg { background: rgba(245, 166, 35, .14) !important; border-color: #f5a623 !important; }
+tr.row-add td { background: rgba(80, 200, 120, .12); }
+tr.row-remove td { background: rgba(255, 90, 90, .12); color: #ffb3b3; }
+.rm-label { color: #ff9a9a; }
+.lasso-todo { background: rgba(111, 125, 255, .1); border: 1px solid rgba(111, 125, 255, .35); border-left: 3px solid #6f7dff; border-radius: 10px; color: var(--ink); }
+.pick th, .users th { color: var(--ink-2); }
+.pick th, .pick td { border-bottom-color: var(--rule); }
+.badge.New { background: #6f7dff; color: #fff; }
+.pick th { white-space: nowrap; }
