@@ -513,3 +513,8 @@ body:has(.signin) main { background: radial-gradient(50% 45% at 50% 0%, rgba(111
 body:has(.portal-hero) .masthead .stage { display: none; }
 .signin { margin-top: 36px; }
 @media (max-width: 520px) { .portal-hero { padding: 30px 12px 42px; } .portal-hero p { letter-spacing: .2em; font-size: 11.5px; } .masthead .beam { width: 60vw; } }
+
+/* "Sign in with Microsoft" note and password link: readable on the dark background
+   (msauth-button.js sets light-theme colors inline and is shared, so it isn't edited). */
+#ms-signin p:not([role="alert"]), #ms-signin button { color: var(--ink-2) !important; }
+#ms-signin button:hover { color: #fff !important; }
